@@ -51,16 +51,20 @@ router.post("/profile/location", async (req, res) => {
     return res.status(400).json({ error: "Valid location coordinates required." });
   }
   const ref = db.collection("users").doc(req.auth.uid);
-  const profile = await ref.get();
-  if (profile.data()?.alertsEnabled !== true) {
+  const updated = await db.runTransaction(async (transaction) => {
+    const profile = await transaction.get(ref);
+    if (profile.data()?.alertsEnabled !== true) return false;
+    transaction.set(ref, {
+      latitude: Number(latitude),
+      longitude: Number(longitude),
+      geohash: geoHash(latitude, longitude),
+      locationUpdatedAt: db.admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return true;
+  });
+  if (!updated) {
     return res.status(403).json({ error: "Enable nearby alerts before sharing location." });
   }
-  await ref.set({
-    latitude: Number(latitude),
-    longitude: Number(longitude),
-    geohash: geoHash(latitude, longitude),
-    locationUpdatedAt: db.admin.firestore.FieldValue.serverTimestamp(),
-  }, { merge: true });
   const newAlerts = await notifyOnEntry(req.auth.uid, Number(latitude), Number(longitude));
   res.json({ success: true, newAlerts });
 });

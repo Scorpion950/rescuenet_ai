@@ -25,13 +25,17 @@ test("API boots with a configured service account and rejects unauthenticated wr
     assert.deepEqual(await health.json(), {
       status: "ok", dispatchMode: "simulation", pushEnabled: false,
     });
-    for (const url of ["/reports", "/send-sos", "/verify-incident"]) {
+    for (const url of ["/reports", "/send-sos", "/verify-incident", "/safety-alerts"]) {
       const response = await fetch(origin + url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
       });
       assert.equal(response.status, 401, url + " should reject anonymous writes");
+    }
+    for (const url of ["/safety-alerts/me", "/safety-alerts/nearby", "/safety-alerts/admin"]) {
+      const response = await fetch(origin + url);
+      assert.equal(response.status, 401, url + " should reject anonymous reads");
     }
   } finally {
     await new Promise((resolve, reject) =>

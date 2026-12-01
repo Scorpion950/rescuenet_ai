@@ -12,6 +12,16 @@ const MAX_FILES = 5;
 const IMAGE_MAX = 8 * 1024 * 1024;
 const VIDEO_MAX = 35 * 1024 * 1024;
 
+function newRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  // Fallback for older mobile browsers; this ID prevents duplicate retries,
+  // it is not an authentication or security token.
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (digit) => {
+    const value = Math.floor(Math.random() * 16);
+    return (digit === "x" ? value : (value & 3) | 8).toString(16);
+  });
+}
+
 function MediaPreview({ file, remove }) {
   const url = useMemo(() => URL.createObjectURL(file), [file]);
   useEffect(() => {
@@ -38,7 +48,7 @@ async function uploadMedia(file) {
   body.append("file", file);
   body.append("upload_preset", preset);
   const response = await fetch("https://api.cloudinary.com/v1_1/" + cloud + "/auto/upload", {
-    method: "POST", body,
+    method: "POST", body, signal: AbortSignal.timeout(25000),
   });
   const result = await response.json();
   if (!response.ok || !result.secure_url ||
@@ -63,6 +73,8 @@ export default function Report() {
   const [step, setStep] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [warning, setWarning] = useState("");
+  const requestId = useRef(null);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -164,6 +176,7 @@ export default function Report() {
     event.preventDefault();
     setError("");
     setResult(null);
+    setWarning("");
     if (!userLocation) {
       setError("Use the location button to add the incident's GPS position.");
       return;
@@ -175,14 +188,26 @@ export default function Report() {
     setBusy(true);
     try {
       const mediaUrls = [];
+      let failedUploads = 0;
       for (let index = 0; index < media.length; index++) {
         setStep("Uploading evidence " + (index + 1) + " of " + media.length + "…");
-        mediaUrls.push(await uploadMedia(media[index]));
+        try {
+          mediaUrls.push(await uploadMedia(media[index]));
+        } catch (issue) {
+          console.warn("Optional evidence could not upload:", issue.message);
+          failedUploads++;
+        }
       }
       setStep("Saving incident and running analysis…");
+      const fingerprint = JSON.stringify({ type, description, area, userLocation,
+        media: media.map((file) => [file.name, file.size, file.lastModified]) });
+      if (requestId.current?.fingerprint !== fingerprint) {
+        requestId.current = { id: newRequestId(), fingerprint };
+      }
       const response = await apiFetch("/reports", {
         method: "POST",
         body: {
+          clientRequestId: requestId.current.id,
           type, description, location: area || "GPS location",
           latitude: userLocation[0],
           longitude: userLocation[1],
@@ -190,6 +215,8 @@ export default function Report() {
         },
       });
       setResult(response);
+      if (failedUploads) setWarning(failedUploads + " media file(s) could not be attached. Your incident report was saved without them.");
+      requestId.current = null;
       setDescription("");
       setType("");
       setMedia([]);
@@ -264,6 +291,7 @@ export default function Report() {
             </div>}
           </div>
           {error && <div className="form-error" role="alert"><ShieldAlert size={19} /> {error}</div>}
+          {warning && <div className="form-warning" role="status"><Info size={19} /> {warning}</div>}
           {result && (
             <div className="form-success" role="status">
               <CheckCircle2 size={23} />

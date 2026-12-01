@@ -1,10 +1,13 @@
+const { createHash } = require("node:crypto");
 const db = require("../config/firebase");
 const { analyzeIncident } = require("../services/triage");
 const { findNearbyStations } = require("../services/stationLookup");
 const { departmentsForIncident } = require("../utils/departments");
 const { isValidCoordinates, cleanText } = require("../utils/validation");
+const { normalizeArea, matchesArea, parseBounds, isInsideBounds } = require("../utils/areaSearch");
 const { lifetimeMs, isVisibleReport } = require("../utils/incidentLifecycle");
-const { geoHash, geoQuery, queueIncidentNotifications, processNotificationJobs } =
+const { geoHash, geoQuery, queueIncidentNotifications, processNotificationJobs,
+  queueNotificationCleanup, processNotificationCleanupJobs } =
   require("../services/notifications");
 
 function parseMediaUrls(raw) {
@@ -16,9 +19,12 @@ function parseMediaUrls(raw) {
         !["image", "video"].includes(item.type)) return null;
     let url;
     try { url = new URL(item.url); } catch { return null; }
-    if (!cloud || url.protocol !== "https:" ||
-        url.hostname !== "res.cloudinary.com" ||
-        !url.pathname.startsWith("/" + cloud + "/" + item.type + "/upload/")) {
+    // The server may run without a Cloudinary cloud setting; validate the
+    // canonical CDN path regardless. If configured, enforce the exact cloud.
+    const pathPattern = /^\/([a-zA-Z0-9_-]+)\/(image|video)\/upload\//;
+    const match = url.pathname.match(pathPattern);
+    if (url.protocol !== "https:" || url.hostname !== "res.cloudinary.com" ||
+        !match || match[2] !== item.type || (cloud && match[1] !== cloud)) {
       return null;
     }
     media.push({ url: url.toString(), type: item.type });
@@ -33,23 +39,45 @@ async function createReport(req, res) {
     const location = cleanText(req.body.location, 150) || "Location provided on map";
     const { latitude, longitude } = req.body;
     const mediaUrls = parseMediaUrls(req.body.mediaUrls || []);
+    const requestId = req.body.clientRequestId;
     if (!type || description.length < 10 || !isValidCoordinates(latitude, longitude) ||
-        mediaUrls === null) {
+        mediaUrls === null || (requestId !== undefined &&
+          (typeof requestId !== "string" || !/^[a-f\d-]{36}$/i.test(requestId)))) {
       return res.status(400).json({
         error: "Provide an incident type, a description (10+ characters), valid GPS coordinates, and valid media.",
       });
     }
 
-    const triage = await analyzeIncident({ type, description, mediaUrls });
-    const departments = departmentsForIncident(type, triage.department);
-    let lookup = { stations: [], source: "unavailable" };
-    try {
-      lookup = await findNearbyStations(departments, latitude, longitude);
-    } catch (error) {
-      console.warn("Station suggestions unavailable:", error.message);
+    // Keep a stable ID across a reporter's retries. This prevents duplicate
+    // community reports when a successful response is lost on a slow network.
+    const reportId = requestId ? "r_" + createHash("sha256")
+      .update(req.auth.uid + ":" + requestId).digest("hex").slice(0, 40) : null;
+    const reportRef = reportId ? db.collection("reports").doc(reportId) :
+      db.collection("reports").doc();
+    if (reportId) {
+      const saved = await reportRef.get();
+      if (saved.exists) return res.status(200).json({
+        success: true, reportId: reportRef.id, alreadySaved: true,
+        triage: { severity: saved.data().severity },
+        dispatchStatus: "DEMO_ONLY",
+        message: "This report was already saved. No duplicate was created.",
+      });
     }
 
-    const reportRef = db.collection("reports").doc();
+    // Facility lookup and AI triage are independent. Run them together to
+    // avoid unnecessary waits on cold starts and slow public map services.
+    const [triage, allStations] = await Promise.all([
+      analyzeIncident({ type, description, mediaUrls }),
+      findNearbyStations(["Police", "Ambulance", "Fire Brigade"], latitude, longitude)
+        .catch((error) => {
+          console.warn("Station suggestions unavailable:", error.message);
+          return { stations: [], source: "unavailable" };
+        }),
+    ]);
+    const departments = departmentsForIncident(type, triage.department);
+    const lookup = { ...allStations, stations: allStations.stations.filter((station) =>
+      departments.includes(station.type)) };
+
     const timestamp = db.admin.firestore.FieldValue.serverTimestamp();
     const report = {
       type, description, location, mediaUrls,
@@ -81,7 +109,18 @@ async function createReport(req, res) {
       });
     }
     queueIncidentNotifications(batch, reportRef);
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (error) {
+      if (reportId && (error.code === 6 || error.code === "already-exists")) {
+        return res.status(200).json({
+          success: true, reportId: reportRef.id, alreadySaved: true,
+          triage, dispatchStatus: "DEMO_ONLY",
+          message: "This report was already saved. No duplicate was created.",
+        });
+      }
+      throw error;
+    }
     res.status(201).json({
       success: true, reportId: reportRef.id,
       triage, departments,
@@ -130,12 +169,9 @@ async function getNearbyIncidents(req, res) {
 // user identities, or off-radius coordinates. The endpoint is only called after
 // an explicit search action by the visitor.
 async function searchAreaIncidents(req, res) {
-  const query = cleanText(req.body.query, 80).toLocaleLowerCase("en-IN").trim();
+  const query = normalizeArea(cleanText(req.body.query, 80));
   if (query.length < 3) return res.status(400).json({ error: "Enter at least 3 characters." });
-  const searchNames = [query];
-  // OpenStreetMap data can still label Chhatrapati Sambhajinagar as Aurangabad.
-  if (query.includes("sambhajinagar")) searchNames.push("aurangabad");
-  else if (query === "aurangabad") searchNames.push("sambhajinagar");
+  const bounds = parseBounds(req.body.boundingBox);
   try {
     const cutoff = db.admin.firestore.Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000);
     const snapshot = await db.collection("reports").where("createdAt", ">=", cutoff)
@@ -145,12 +181,12 @@ async function searchAreaIncidents(req, res) {
     for (const doc of snapshot.docs) {
       const report = doc.data();
       if (!isVisibleReport(report)) continue;
-      const place = String(report.location || "").toLocaleLowerCase("en-IN");
-      if (!searchNames.some((name) => place.includes(name))) continue;
+      if (!matchesArea(report.location, query) && !isInsideBounds(report, bounds)) continue;
       count++;
       severityCounts[report.severity] = (severityCounts[report.severity] || 0) + 1;
     }
     return res.json({ query, count, severityCounts, scope: "RECENT_ACTIVE_REPORTS",
+      searchMethod: bounds ? "AREA_OR_NAME" : "NAME_ONLY",
       capped: snapshot.size === 1500 });
   } catch (error) {
     console.error("Area summary failed:", error.message);
@@ -178,8 +214,11 @@ async function deleteReport(req, res) {
       updatedAt: db.admin.firestore.FieldValue.serverTimestamp(),
     });
   }
+  queueNotificationCleanup(batch, "incident", id);
   await batch.commit();
   res.json({ success: true });
+  setImmediate(() => processNotificationCleanupJobs().catch((error) =>
+    console.warn("Incident notification cleanup deferred:", error.message)));
 }
 
 module.exports = { createReport, getNearbyIncidents, searchAreaIncidents, deleteReport };

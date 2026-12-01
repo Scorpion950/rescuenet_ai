@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { Link } from "react-router-dom";
-import { ArrowRight, BellRing, ClipboardCheck, ClipboardList, MapPinned, RadioTower, Siren, TriangleAlert } from "lucide-react";
+import { ArrowRight, BellRing, ClipboardCheck, ClipboardList, MapPinned, RadioTower, ShieldAlert, Siren, TriangleAlert } from "lucide-react";
 import { db } from "../../firebase";
 
 const OPEN = (status) => !["RESOLVED", "ARCHIVED", "REJECTED", "EXPIRED"].includes(status);
@@ -80,6 +80,7 @@ export default function AdminOverview() {
             { to: "/admin/reports", title: "Review incident reports", detail: "Verify, resolve, and archive reports", Icon: ClipboardList },
             { to: "/admin/sos", title: "Manage SOS requests", detail: "Review and close demo requests", Icon: Siren },
             { to: "/admin/map", title: "Explore the live map", detail: "Check active reports and zones", Icon: MapPinned },
+            { to: "/admin/safety", title: "People Safety requests", detail: "Restricted live locations — handle carefully", Icon: ShieldAlert },
           ].map(item =>
             <Link className="admin-workspace-link" key={item.to} to={item.to}>
               <item.Icon size={19}/><span><strong>{item.title}</strong><small>{item.detail}</small></span>

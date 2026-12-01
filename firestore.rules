@@ -46,7 +46,16 @@ service cloud.firestore {
       allow read: if currentUser(uid) || admin();
       allow write: if false;
     }
+    match /safety_alerts/{id} {
+      // Community uses the server's 1 km and coarse-position projections.
+      // Precise positions are visible only to the owner and administrators.
+      allow read: if admin() || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow write: if false;
+    }
     match /notification_jobs/{id} {
+      allow read, write: if false;
+    }
+    match /notification_cleanup_jobs/{id} {
       allow read, write: if false;
     }
     match /{path=**} {

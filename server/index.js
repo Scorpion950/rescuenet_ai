@@ -13,6 +13,7 @@ const verificationRoutes = require("./routes/verificationRoutes");
 const incidentRoutes = require("./routes/incidentRoutes");
 const aiRoutes = require("./routes/aiRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const safetyRoutes = require("./routes/safetyRoutes");
 const { startAutoResolveJob } = require("./jobs/autoResolveJob");
 
 const app = express();
@@ -21,6 +22,7 @@ app.set("trust proxy", Math.max(0, Number(process.env.TRUST_PROXY_HOPS) || 0));
 const allowedOrigins = new Set([
   "http://localhost:5173", "http://localhost:3000",
   "https://rescuenet-ai.netlify.app",
+  "https://rescuenet-ai.vercel.app",
   "https://rescuenet-ai-4f7e9.web.app",
   ...(process.env.FRONTEND_URL || "").split(",").map((x) => x.trim()).filter(Boolean),
 ]);
@@ -53,6 +55,7 @@ app.use(verificationRoutes);
 app.use(incidentRoutes);
 app.use(aiRoutes);
 app.use(notificationRoutes);
+app.use(safetyRoutes);
 
 app.use((error, _req, res, _next) => {
   console.error("Request error:", error.message);

@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { ClipboardList, LayoutDashboard, LogOut, MapPinned, Siren } from "lucide-react";
+import { ClipboardList, LayoutDashboard, LogOut, MapPinned, Siren, ShieldAlert } from "lucide-react";
 import { auth } from "../firebase";
 import BrandMark from "../components/BrandMark";
 
@@ -9,6 +9,7 @@ const LINKS = [
   { to: "/admin/map", label: "Live map", Icon: MapPinned },
   { to: "/admin/sos", label: "SOS requests", Icon: Siren },
   { to: "/admin/reports", label: "Incident reports", Icon: ClipboardList },
+  { to: "/admin/safety", label: "People Safety", Icon: ShieldAlert },
 ];
 
 export default function AdminLayout() {

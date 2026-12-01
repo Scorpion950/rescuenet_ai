@@ -23,12 +23,12 @@ export default function Home() {
         <div className="hero-copy">
           <div className="operational-note">
             <span className="note-indicator" />
-            Community incident awareness platform
+            Reports close to where you are
           </div>
-          <h1>Know what's happening around you.</h1>
+          <h1>Something happened nearby. Know where.</h1>
           <p className="hero-lead">
-            Report an incident, explore local danger zones, and help your community
-            stay informed through one shared, real-time map.
+            A shared view of incidents within 5 km of your position.
+            See what people have reported, or add a firsthand account when you witness an event.
           </p>
           <div className="hero-actions">
             <Link to="/report" className="button button-primary">
@@ -46,8 +46,8 @@ export default function Home() {
         </div>
         <div className="situation-panel" aria-label="Illustrative incident monitoring interface">
           <div className="situation-heading">
-            <span><RadioTower size={18} /> Situation awareness</span>
-            <span className="simulation-tag">Illustration</span>
+            <span><RadioTower size={18} /> Local signal preview</span>
+            <span className="simulation-tag">Not a live map</span>
           </div>
           <div className="map-art" aria-hidden="true">
             <div className="map-road road-one" />
@@ -60,12 +60,12 @@ export default function Home() {
             <span className="map-safe safe-one" />
             <span className="map-safe safe-two" />
             <span className="map-safe safe-three" />
-            <span className="map-city city-one">NORTH DISTRICT</span>
-            <span className="map-city city-two">RIVERSIDE</span>
+            <span className="map-city city-one">5 KM VIEWING RADIUS</span>
+            <span className="map-city city-two">REPORT POSITION</span>
           </div>
           <div className="situation-bottom">
-            <div><span className="status-dot red" /> <strong>Incident reported</strong><p>Location-based awareness</p></div>
-            <div><span className="status-dot teal" /> <strong>Nearby residents</strong><p>Consent-based alerts</p></div>
+            <div><span className="status-dot red" /> <strong>Incident point</strong><p>Submitted by a community member</p></div>
+            <div><span className="status-dot teal" /> <strong>Viewing radius</strong><p>5 km around your GPS position</p></div>
           </div>
         </div>
       </section>
@@ -104,20 +104,19 @@ export default function Home() {
 
       <section className="workflow-section content-width">
         <div className="section-intro">
-          <p className="section-label">How it works</p>
-          <h2>Information that moves with the situation.</h2>
-          <p>From first report to local awareness, every step is built for clarity.</p>
+          <p className="section-label">From the street to the map</p>
+          <h2>Useful information, without the noise.</h2>
+          <p>A report is a starting point, not a verified emergency bulletin.</p>
         </div>
-        <div className="workflow-grid">
+        <ol className="workflow-rail">
           {steps.map((step, index) => (
-            <article className="workflow-step" key={step.title}>
-              <div className="workflow-number">0{index + 1}</div>
-              <step.icon size={26} strokeWidth={1.8} />
-              <h3>{step.title}</h3>
-              <p>{step.copy}</p>
-            </article>
+            <li className="workflow-line" key={step.title}>
+              <span className="workflow-number">0{index + 1}</span>
+              <div><h3>{step.title}</h3><p>{step.copy}</p></div>
+              <step.icon size={23} strokeWidth={1.7} aria-hidden="true" />
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
       <section className="sos-ribbon content-width">
@@ -128,6 +127,15 @@ export default function Home() {
             For a real emergency, call your local emergency number immediately.</p>
         </div>
         <Link to="/sos" className="button button-danger">Open SOS <ArrowRight size={18} /></Link>
+      </section>
+      <section className="safety-home-ribbon content-width">
+        <div className="safety-home-number" aria-hidden="true">01<span> / 15</span></div>
+        <div>
+          <p className="section-label">Community assistance · 1 km</p>
+          <h2>Feel unsafe? Ask people nearby for help.</h2>
+          <p>Start a private 15-minute safety request. Opted-in neighbors can see an approximate moving area, never your exact address. Stop sharing at any time.</p>
+        </div>
+        <Link to="/safety" className="button button-outline">People Safety <ArrowRight size={18} /></Link>
       </section>
     </main>
   );

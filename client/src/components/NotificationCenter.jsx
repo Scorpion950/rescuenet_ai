@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, BellRing, MapPin, ShieldCheck, X } from "lucide-react";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import { apiFetch } from "../services/api";
@@ -7,6 +8,7 @@ import { useLocation } from "../context/LocationContext";
 import useNotifications from "../hooks/useNotifications";
 
 export default function NotificationCenter() {
+  const navigate = useNavigate();
   const { ready } = useCivilianSession();
   const { userLocation, requestLocation, stopTracking, isTracking } = useLocation();
   const notifications = useNotifications();
@@ -14,29 +16,63 @@ export default function NotificationCenter() {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [now, setNow] = useState(0);
   const lastSync = useRef({ time: 0, coords: null });
+  const syncRunning = useRef(false);
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => setNow(Date.now()), 0);
+    const timer = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => { window.clearInterval(timer); window.clearTimeout(initial); };
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
-    apiFetch("/profile").then((data) =>
+    const refreshPreference = () => apiFetch("/profile").then((data) =>
       setEnabled(data.profile?.alertsEnabled === true)
     ).catch(() => {});
+    refreshPreference();
+    window.addEventListener("rescuenet-alert-preference-change", refreshPreference);
+    return () => window.removeEventListener("rescuenet-alert-preference-change", refreshPreference);
   }, [ready]);
 
   useEffect(() => {
     if (!ready || !enabled || !userLocation) return;
-    const last = lastSync.current;
-    const now = Date.now();
-    const moved = !last.coords ||
-      Math.abs(last.coords[0] - userLocation[0]) > 0.001 ||
-      Math.abs(last.coords[1] - userLocation[1]) > 0.001;
-    if (now - last.time < 60000 && !moved) return;
-    lastSync.current = { time: now, coords: userLocation };
-    apiFetch("/profile/location", {
-      method: "POST",
-      body: { latitude: userLocation[0], longitude: userLocation[1] },
-    }).catch(() => setFeedback("Location sync failed. We'll retry after you move."));
+    const sync = async () => {
+      const last = lastSync.current;
+      const moved = !last.coords ||
+        Math.abs(last.coords[0] - userLocation[0]) > 0.001 ||
+        Math.abs(last.coords[1] - userLocation[1]) > 0.001;
+      if (syncRunning.current || (Date.now() - last.time < 10 * 60000 && !moved)) return;
+      syncRunning.current = true;
+      try {
+        await apiFetch("/profile/location", {
+          method: "POST",
+          body: { latitude: userLocation[0], longitude: userLocation[1] },
+        });
+        lastSync.current = { time: Date.now(), coords: userLocation };
+      } catch {
+        setFeedback("Location sync failed. We'll retry automatically while you have this page open.");
+      } finally { syncRunning.current = false; }
+    };
+    sync();
+    const timer = window.setInterval(sync, 10 * 60000);
+    const onReturn = () => { if (document.visibilityState === "visible") sync(); };
+    window.addEventListener("online", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
   }, [ready, enabled, userLocation]);
+
+  useEffect(() => {
+    if (!ready || !enabled || isTracking) return;
+    requestLocation({ watch: true }).catch(() => {
+      setFeedback("Location access is paused. Enable it to resume nearby alerts.");
+    });
+  }, [ready, enabled, isTracking, requestLocation]);
 
   async function toggleAlerts() {
     setBusy(true);
@@ -47,9 +83,9 @@ export default function NotificationCenter() {
         method: "PUT", body: { alertsEnabled: next },
       });
       setEnabled(next);
+      window.dispatchEvent(new Event("rescuenet-alert-preference-change"));
       if (next) {
-        await requestLocation({ watch: true });
-        setFeedback("Nearby alerts enabled while your location is available.");
+        setFeedback("Nearby alerts enabled. Allow location access if your browser asks.");
       } else {
         stopTracking();
         setFeedback("Nearby alerts disabled. Stored location removed.");
@@ -83,7 +119,9 @@ export default function NotificationCenter() {
     }
   }
 
-  const unread = notifications.filter((item) => !item.read).length;
+  const visibleNotifications = notifications.filter((item) =>
+    !now || !item.expiresAt || (item.expiresAt.seconds || 0) * 1000 > now);
+  const unread = visibleNotifications.filter((item) => !item.read).length;
   if (!ready) return null;
   return (
     <div className="notification-center">
@@ -133,9 +171,9 @@ export default function NotificationCenter() {
             {feedback && <p className="notification-feedback">{feedback}</p>}
           </div>
           <div className="notification-list">
-            {notifications.length === 0 ? (
+            {visibleNotifications.length === 0 ? (
               <p className="notification-empty">No notifications yet. We'll show nearby reports here.</p>
-            ) : notifications.map((item) => (
+            ) : visibleNotifications.map((item) => (
               <button
                 key={item.id}
                 className={"notification-item " + (!item.read ? "is-unread" : "")}
@@ -143,7 +181,8 @@ export default function NotificationCenter() {
                   try {
                     await apiFetch("/notifications/" + item.id + "/read", { method: "POST" });
                   } catch { /* Keep item visible; retry on next click */ }
-                  window.location.href = "/livemap";
+                  navigate(item.kind === "SAFETY_ALERT" ? "/safety" : "/livemap");
+                  setOpen(false);
                 }}
               >
                 <strong>{item.title}</strong>

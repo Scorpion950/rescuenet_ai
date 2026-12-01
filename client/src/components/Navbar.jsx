@@ -1,21 +1,26 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { NavLink, Link } from "react-router-dom";
 import { useAuth0 } from "@auth0/auth0-react";
 import { signOut } from "firebase/auth";
 import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { auth } from "../firebase";
-import NotificationCenter from "./NotificationCenter";
 import { rememberDestination } from "../utils/authNavigation";
 import BrandMark from "./BrandMark";
+import { useSafety } from "../context/SafetyContext";
+
+// Defer Firebase Messaging and notification subscriptions until signed in.
+const NotificationCenter = lazy(() => import("./NotificationCenter"));
 
 const links = [
   { to: "/", label: "Overview", end: true },
   { to: "/livemap", label: "Live map" },
   { to: "/report", label: "Report incident" },
   { to: "/sos", label: "Emergency SOS", emergency: true },
+  { to: "/safety", label: "People Safety" },
 ];
 
 export default function Navbar() {
+  const { active } = useSafety();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loginError, setLoginError] = useState("");
   const { isAuthenticated, isLoading, loginWithRedirect, logout, user } = useAuth0();
@@ -43,7 +48,7 @@ export default function Navbar() {
             ))}
           </nav>
           <span className="header-divider" aria-hidden="true" />
-          {!isLoading && isAuthenticated && <NotificationCenter />}
+          {!isLoading && isAuthenticated && <Suspense fallback={null}><NotificationCenter /></Suspense>}
           {!isLoading && (isAuthenticated ? (
             <button className="header-account" title={"Signed in as " + (user?.name || "civilian")}
               onClick={handleLogout}>
@@ -67,6 +72,11 @@ export default function Navbar() {
           </button>
         </div>
       </div>
+      {active && (
+        <Link className="safety-global-banner" to="/safety" role="status">
+          Your People Safety alert is active — keep this tab open to share movement. Manage or stop sharing <ArrowUpRight size={17} />
+        </Link>
+      )}
       {mobileOpen && (
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {links.map((link) => (

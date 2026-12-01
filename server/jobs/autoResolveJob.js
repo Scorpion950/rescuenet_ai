@@ -1,6 +1,7 @@
 const cron = require("node-cron");
 const db = require("../config/firebase");
-const { processNotificationJobs } = require("../services/notifications");
+const { processNotificationJobs, processNotificationCleanupJobs, queueNotificationCleanup } =
+  require("../services/notifications");
 const { expiryMillis } = require("../utils/incidentLifecycle");
 
 let busy = false;
@@ -11,6 +12,7 @@ function startAutoResolveJob() {
     busy = true;
     try {
       await processNotificationJobs();
+      await processNotificationCleanupJobs();
       // Expiration removes items from public visibility; it does not claim
       // a responder resolved them or erase audit/evidence records.
       const now = Date.now();
@@ -22,10 +24,30 @@ function startAutoResolveJob() {
           await item.ref.update({ expiresAt: db.admin.firestore.FieldValue.delete() });
           continue;
         }
-        await item.ref.update({
+        const batch = db.batch();
+        batch.update(item.ref, {
           status: "EXPIRED", expiredAt: db.admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: db.admin.firestore.FieldValue.serverTimestamp(),
           expiresAt: db.admin.firestore.FieldValue.delete(),
+        });
+        queueNotificationCleanup(batch, "incident", item.id);
+        await batch.commit();
+      }
+      // Safety records contain precise live GPS and must be removed when the
+      // 15-minute session expires, not merely hidden from the public map.
+      const expiredSafety = await db.collection("safety_alerts")
+        .where("expiresAt", "<=", db.admin.firestore.Timestamp.fromMillis(now))
+        .limit(100).get();
+      for (const item of expiredSafety.docs) {
+        await db.runTransaction(async (tx) => {
+          const current = await tx.get(item.ref);
+          if (!current.exists || current.data().expiresAt.toMillis() > Date.now()) return;
+          const userRef = db.collection("users").doc(current.data().createdBy);
+          const user = await tx.get(userRef);
+          tx.delete(item.ref);
+          if (user.data()?.activeSafetyAlertId === item.id)
+            tx.update(userRef, { activeSafetyAlertId: db.admin.firestore.FieldValue.delete() });
+          queueNotificationCleanup(tx, "safety", item.id);
         });
       }
       // Legacy reports may lack expiresAt. The API also enforces expiry at
@@ -39,8 +61,11 @@ function startAutoResolveJob() {
       for (const item of older.docs) {
         if (item.data().expiresAt || expiryMillis(item.data()) > now ||
             ["EXPIRED", "ARCHIVED", "RESOLVED", "REJECTED"].includes(item.data().status)) continue;
-        await item.ref.update({ status: "EXPIRED",
+        const batch = db.batch();
+        batch.update(item.ref, { status: "EXPIRED",
           expiredAt: db.admin.firestore.FieldValue.serverTimestamp() });
+        queueNotificationCleanup(batch, "incident", item.id);
+        await batch.commit();
       }
     } catch (error) {
       console.error("Background job failed:", error);

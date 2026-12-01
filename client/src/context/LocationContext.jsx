@@ -3,6 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 
 const LocationContext = createContext(null);
 
+function retainMeaningfulPosition(previous, next) {
+  // Prevent GPS jitter from restarting network subscriptions every few seconds.
+  if (previous && Math.abs(previous[0] - next[0]) < 0.0002 &&
+    Math.abs(previous[1] - next[1]) < 0.0002) return previous;
+  return next;
+}
+
 export function LocationProvider({ children }) {
   const [userLocation, setUserLocation] = useState(null);
   const [error, setError] = useState(null);
@@ -19,13 +26,16 @@ export function LocationProvider({ children }) {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const coordinates = [position.coords.latitude, position.coords.longitude];
-        setUserLocation(coordinates);
+        setUserLocation((previous) => retainMeaningfulPosition(previous, coordinates));
         setError(null);
         if (watch && watchRef.current === null) {
           watchRef.current = navigator.geolocation.watchPosition(
-            (next) => setUserLocation([
-              next.coords.latitude, next.coords.longitude,
-            ]),
+            (next) => {
+              setUserLocation((previous) => retainMeaningfulPosition(previous, [
+                next.coords.latitude, next.coords.longitude,
+              ]));
+              setError(null);
+            },
             (issue) => setError(issue.message),
             { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 }
           );

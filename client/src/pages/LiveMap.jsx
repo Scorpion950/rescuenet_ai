@@ -6,7 +6,7 @@ import MarkerClusterGroup from "react-leaflet-cluster";
 import { collection, onSnapshot } from "firebase/firestore";
 import L from "leaflet";
 import {
-  Crosshair, Layers3, MapPinned, Search, ShieldAlert, SlidersHorizontal, Maximize2, Minimize2,
+  Crosshair, Layers3, MapPinned, Search, ShieldAlert, SlidersHorizontal, Maximize2, Minimize2, RefreshCw,
 } from "lucide-react";
 import { useAuth0 } from "@auth0/auth0-react";
 import toast from "react-hot-toast";
@@ -15,7 +15,7 @@ import { apiFetch, publicApi } from "../services/api";
 import { db } from "../firebase";
 import { useLocation } from "../context/LocationContext";
 import { useCivilianSession } from "../context/CivilianSessionContext";
-import { activeUntil, validPosition } from "../utils/incidentVisibility";
+import { activeUntil, validPosition, isWithinKm } from "../utils/incidentVisibility";
 
 const ZONES = {
   CRITICAL: { color: "#c92f35", radius: 1000, fillOpacity: 0.2 },
@@ -62,8 +62,9 @@ export default function LiveMap({ isAdmin = false }) {
   const [severity, setSeverity] = useState("ALL");
   const [showZones, setShowZones] = useState(true);
   const [focus, setFocus] = useState(null);
-  // Map opens in full-viewport command mode on desktop and mobile.
-  const [expanded, setExpanded] = useState(true);
+  // Fullscreen is a user choice on both desktop and mobile.
+  const [expanded, setExpanded] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [areaSummary, setAreaSummary] = useState(null);
   const [searching, setSearching] = useState(false);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
@@ -93,20 +94,32 @@ export default function LiveMap({ isAdmin = false }) {
   useEffect(() => {
     if (isAdmin || !userLocation) return undefined;
     let cancelled = false;
+    let loading = false;
     const load = async () => {
+      if (loading || !navigator.onLine) return;
+      loading = true;
       try {
         const result = await publicApi("/nearby-incidents", {
           latitude: userLocation[0], longitude: userLocation[1],
         });
         if (!cancelled) { setReports(result.incidents || []); setError(""); }
       } catch (issue) {
-        if (!cancelled) { setReports([]); setError(issue.message || "Could not load nearby incidents."); }
+        if (!cancelled) setError(issue.message || "Could not refresh nearby incidents. Last results are still shown.");
+      } finally {
+        loading = false;
       }
     };
     load();
     const timer = setInterval(load, 20000);
-    return () => { cancelled = true; clearInterval(timer); };
-  }, [isAdmin, userLocation]);
+    const onReturn = () => { if (document.visibilityState === "visible") load(); };
+    window.addEventListener("online", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      cancelled = true; clearInterval(timer);
+      window.removeEventListener("online", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [isAdmin, userLocation, refreshKey]);
 
   useEffect(() => {
     if (!expanded) return undefined;
@@ -117,10 +130,11 @@ export default function LiveMap({ isAdmin = false }) {
 
   const visible = useMemo(() => reports.filter((report) =>
     validPosition(report) &&
+    (isAdmin || isWithinKm(report, userLocation)) &&
     ACTIVE.has(report.status || "PENDING") &&
     (severity === "ALL" || (report.severity || "UNASSESSED") === severity) &&
     activeUntil(report) > currentTime
-  ), [reports, severity, currentTime]);
+  ), [reports, severity, currentTime, userLocation, isAdmin]);
 
   async function searchArea(event) {
     event.preventDefault();
@@ -129,7 +143,23 @@ export default function LiveMap({ isAdmin = false }) {
       return;
     }
     setSearching(true);
-    try { setAreaSummary(await publicApi("/incident-area-summary", { query: query.trim() })); }
+    try {
+      // A city might be absent from an old report's reverse-geocoded label;
+      // resolve its boundaries for a coordinate-based match as well.
+      let boundingBox;
+      try {
+        const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=1&q=" +
+          encodeURIComponent(query.trim());
+        const response = await fetch(url, { signal: AbortSignal.timeout(6500) });
+        if (response.ok) {
+          const [place] = await response.json();
+          if (place?.boundingbox?.length === 4) boundingBox = place.boundingbox.map(Number);
+        }
+      } catch { /* Name-based search remains available during geocoder outages. */ }
+      setAreaSummary(await publicApi("/incident-area-summary", {
+        query: query.trim(), ...(boundingBox ? { boundingBox } : {}),
+      }));
+    }
     catch (issue) { setAreaSummary({ error: issue.message }); }
     finally { setSearching(false); }
   }
@@ -182,7 +212,8 @@ export default function LiveMap({ isAdmin = false }) {
           {areaSummary && <section className="area-summary" aria-live="polite">
             {areaSummary.error ? <p role="alert">{areaSummary.error}</p> : <>
               <strong>{areaSummary.count} active reports matching “{areaSummary.query}”</strong>
-              <p>Area-wide totals only. Locations beyond 5 km remain hidden.</p>
+              <p>Area-wide totals only. Exact locations beyond 5 km remain hidden.</p>
+              {areaSummary.searchMethod === "NAME_ONLY" && <small>Matched report location names; map-based area lookup was unavailable.</small>}
               <div>{Object.entries(areaSummary.severityCounts || {}).filter(([, value]) => value > 0)
                 .map(([name, value]) => <span key={name}>{name}: {value}</span>)}</div>
               {areaSummary.capped && <small>Partial count: search volume exceeds the current query limit.</small>}
@@ -216,7 +247,9 @@ export default function LiveMap({ isAdmin = false }) {
           </div>
         </aside>
         <section className="map-surface" aria-label="Incident map">
-          {error && <div className="map-error" role="alert"><ShieldAlert size={18} /> {error}</div>}
+          {error && <div className="map-error" role="alert"><ShieldAlert size={18} /> {error}
+            {!isAdmin && userLocation && <button type="button" onClick={() => setRefreshKey((n) => n + 1)}>Retry</button>}
+          </div>}
           <MapContainer center={userLocation || [20.5937, 78.9629]} zoom={userLocation ? 12 : 5}
             minZoom={3} maxZoom={18} scrollWheelZoom={true}
             className="map-leaflet">
@@ -257,6 +290,8 @@ export default function LiveMap({ isAdmin = false }) {
             <button type="button" className="map-locate-button" onClick={locateMe}>
               <Crosshair size={18} /> My location
             </button>
+            {!isAdmin && <button type="button" className="map-locate-button" onClick={() => setRefreshKey((n) => n + 1)}
+              title="Refresh nearby reports" aria-label="Refresh nearby reports"><RefreshCw size={18} /> Refresh</button>}
             <div className="map-key">
               <MapPinned size={17} />
               <span><i className="key-dot key-red" /> Critical</span>
@@ -266,7 +301,7 @@ export default function LiveMap({ isAdmin = false }) {
           </div>
           <button type="button" className="map-expand-control" onClick={() => setExpanded(!expanded)}
             title={expanded ? "Exit full screen" : "Maximize map"} aria-label={expanded ? "Exit full screen" : "Maximize map"}>
-            {expanded ? <><Minimize2 size={19} /> <span>Exit full screen</span></> : <Maximize2 size={19} />}
+            {expanded ? <><Minimize2 size={19} /> <span>Exit full screen</span></> : <><Maximize2 size={19} /> <span>Full screen</span></>}
           </button>
           <p className="map-caution">Severity circles are illustrative, not official evacuation perimeters.
             Nearby notification radius is 5 km.</p>

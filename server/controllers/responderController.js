@@ -1,4 +1,6 @@
 const db = require("../config/firebase");
+const { queueNotificationCleanup, processNotificationCleanupJobs } =
+  require("../services/notifications");
 const { normalizeDepartment } = require("../utils/departments");
 
 function canAccessDepartment(req, type) {
@@ -79,11 +81,16 @@ async function updateResponderStatus(req, res, status) {
         const currentReport = await reportRef.get();
         if (currentReport.exists &&
             !["ARCHIVED", "REJECTED"].includes(currentReport.data().status)) {
-          await reportRef.update({
+          const batch = db.batch();
+          batch.update(reportRef, {
             status: "RESOLVED",
             resolvedAt: db.admin.firestore.FieldValue.serverTimestamp(),
             updatedAt: db.admin.firestore.FieldValue.serverTimestamp(),
           });
+          queueNotificationCleanup(batch, "incident", updated.reportId);
+          await batch.commit();
+          setImmediate(() => processNotificationCleanupJobs().catch((error) =>
+            console.warn("Responder resolution cleanup deferred:", error.message)));
         }
       }
     }

@@ -10,14 +10,17 @@ RescueNet is a React + Express + Firebase demonstration of community reporting, 
 | --- | --- |
 | Civilian reporting | Auth0 login bridged to Firebase Auth, GPS on request, Cloudinary photos and videos, validated server-side report creation |
 | AI triage | Server-side Gemini classification when configured; honest `UNASSESSED / NEEDS_REVIEW` fallback otherwise |
-| Civilian live map | Full-viewport Leaflet map, browser GPS permission, server-filtered reports within 5 km only, 20-second refresh, true Haversine circle, severity filters, clustered pins |
-| Area search | User-submitted city/district text lookup returning aggregate active incident totals by severity; never exposes remote report coordinates or descriptions |
+| Civilian live map | Embedded Leaflet map by default, opt-in fullscreen, browser GPS permission, server-filtered reports within 5 km only, 20-second refresh, true Haversine circle, severity filters, clustered pins |
+| Area search | City/district text plus optional map-boundary matching returning aggregate active incident totals by severity; never exposes remote report coordinates or descriptions |
 | Admin live map | Authorized Firestore live feed across all regions with responsive full-screen toggle |
 | Community verification | One vote per authenticated Firebase UID in a Firestore transaction; changing a vote correctly changes counters |
 | SOS | Select requested departments, get location, save a uniquely keyed demo request, show up to three nearest facility suggestions per service |
 | Nearest facilities | OpenStreetMap Overpass lookups within 25 km, Haversine ranking, 10-minute cache; labeled local sample fallback only within 50 km |
 | Nearby warnings | Consent-based geohash search within 5 km; persistent in-app notifications and a retryable job queue |
 | Entry warnings | When the opted-in website shares new coordinates, it checks active incidents nearby and creates a notification once per incident |
+| People Safety | Authenticated `/safety` request: 1 km opted-in community notifications, 15-minute live GPS, discreet approximate moving area for neighbors, precise coordinates restricted to owner/admin, owner cancellation |
+| Safety operations | Restricted `/admin/safety` dashboard; deleted and expired safety requests hard-delete precise GPS, then clean up related in-app notices |
+| Notification removal | Durable cleanup queue removes notifications after incident archiving, resolution, expiry, or People Safety cancellation; expired items also hide in the browser |
 | Optional browser push | FCM token registration and web push; **delivery disabled** until the backend operator explicitly enables it |
 | Roles | Individual Firebase Auth admin/responder accounts with server-verified custom claims; shared department passwords retired |
 | Report lifecycle | LOW/MEDIUM/UNASSESSED hide after 3 hours; HIGH/CRITICAL after 24 hours. Expired reports are retained for admin audit, not mislabeled as resolved |
@@ -66,7 +69,7 @@ Requires a maintained Node.js release (Node 22+ recommended), a Firebase project
 
    The actual department and role are verified in Firebase ID tokens, **not** accepted from localStorage, the client UI, or editable request headers. Users must sign out and in after claims change.
 
-6. **Media (optional)**: create a Cloudinary unsigned upload preset with sensible upload limits and restrictions, configure `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` and the corresponding server-side `CLOUDINARY_CLOUD_NAME`. Supported images: JPEG/PNG/WebP, up to 8 MB. Videos: MP4/WebM/QuickTime, up to 35 MB. Up to five attachments per report. Reports without attachments require no Cloudinary setup.
+6. **Media (optional)**: create a Cloudinary unsigned upload preset with sensible upload limits and restrictions, configure `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` and preferably the server-side `CLOUDINARY_CLOUD_NAME` (restricts accepted media to your own cloud). Supported images: JPEG/PNG/WebP, up to 8 MB. Videos: MP4/WebM/QuickTime, up to 35 MB. Up to five attachments per report. If an optional upload fails, the text-and-location report can still be saved, with an explicit warning. Reports without attachments require no Cloudinary setup.
 
 7. Start each app in its own terminal:
 
@@ -107,11 +110,29 @@ For a fully isolated local test without production credentials, run both the Fir
 4. When a browser session has location updates running, movement syncs coordinates (usually after ~100 m / 60 seconds) and checks for active reports at the new position. This covers **entering a circle while using the site**.
 5. Optional FCM browser notifications can also be delivered for new reports to already-subscribed clients. Set `VITE_FIREBASE_VAPID_KEY` (Web Push key), use HTTPS in deployment (localhost is allowed for development), and set `ENABLE_PUSH_DELIVERY=true` on the server **only after consent and delivery testing**.
 
+### People Safety: 15-minute community assistance
+
+- On `/safety`, authenticated civilians choose a *private* reason (being followed, threatened, medical assistance, emotional distress, or other), explicitly consent to sharing, then grant high-accuracy GPS. The API stores only the **current** exact position, not a movement history, and automatically expires the request in 15 minutes. Only one alert may be active per account. The UI shows a countdown, sync status and a prominent **Stop sharing** action.
+- The server looks for users who opted into nearby alerts and sent a recent position within an **actual Haversine 1 km circle**. Recipients receive a generic alert, never the private reason or caller's identity. `/safety` polls an approximate **250 m uncertainty area** every 10 seconds while the page is open. Only the owner and an authenticated admin can access precise coordinates. Firestore rules deny all direct public reads of `safety_alerts`.
+- The sender's browser sends high-accuracy location updates roughly every 12 seconds **only while open and permitted**; a browser that closes, loses signal, is background-throttled or goes offline cannot guarantee live tracking. Clearly check its live-sync indicator. There is **no promise of live rescue, official dispatch, or delivery to every neighbor**.
+- The sender can stop sharing immediately. Cancellation hard-deletes the exact GPS document and queues deletion of related in-app notifications; the server worker also hard-deletes expired alert documents. Browser/OS push notifications that have already appeared **cannot be remotely recalled**, though the linked page no longer displays expired/deleted requests. For high-availability/regulated emergency response, use a dedicated 24/7 service, not this demonstration.
+- **Important Firestore deployment prerequisite:** publish the new `firestore.rules` **and** `firestore.indexes.json` before accepting safety alerts. The `items` collection-group indexes on `safetyAlertId` and `reportId` are needed to remove notifications. Verify indexes finish building before relying on deletion. Keep `RUN_BACKGROUND_JOBS=true` and one continuously running worker; on a sleeping free-tier web service, expiry is enforced on reads but physical deletion waits until the worker wakes up. A separately scheduled always-on worker is needed for stronger retention guarantees.
+- Real emergencies or thoughts of self-harm require immediate contact with official emergency services, a trusted person, or a qualified local crisis provider. This peer-awareness feature is not a substitute.
+
+### AI triage reliability
+
+- Migrated to the maintained official Google SDK `@google/genai` with a strict structured JSON schema, bounded generation, a time budget, explicit confidence score, and a system instruction that treats user descriptions/media as untrusted evidence rather than commands.
+- Unavailable Gemini credentials, timeouts, invalid output and low confidence produce **`UNASSESSED` / `NEEDS_REVIEW`**, not an invented severity. Reports still save for human review. The model does not verify truth, decide response dispatch, or claim an agency was notified.
+- Only two server-validated Cloudinary images are considered as optional multimodal input; downloads are HTTPS-only, size/MIME bounded, and protected against arbitrary-site fetching. Videos remain attachments for human review rather than silently being classified as analyzed media.
+- Model names are configured server-side with `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and may change as Google updates model availability. Verify the configured model against your real Gemini project in staging.
+
 ### Public map and report expiry (2026 update)
 
 - Civilian `/livemap` first requests live browser coordinates, then POSTs them to `/nearby-incidents` every 20 seconds. The server returns at most 50 active reports within a **geodesic 5 km radius**. Without location permission, individual incidents are not fetched. Admin `/admin/map` is deliberately an all-region operational view.
 - Firestore **rules must be deployed**, because a frontend radius filter alone cannot keep global report locations private. With the new rules, civilian clients can no longer subscribe to the global reports collection. Backend Admin SDK bypasses these rules only when verifying server requests.
-- A user can explicitly enter a city/district (e.g. *Sambhajinagar*) and press **Go**. `/incident-area-summary` returns only current aggregated counts, capped at 1,500 recent Firestore documents. It does not expose remote incident details. Search matches text present in a report's stored place label, so historical labels without city/district may not count. New reports store locality, city/district and state when OpenStreetMap geocoding provides them.
+- A user can explicitly enter a city/district (e.g. *Sambhajinagar*) and press **Go**. The browser tries an OpenStreetMap Nominatim place lookup (India only) and submits its bounds with the search term. `/incident-area-summary` returns only aggregate active counts, capped at 1,500 recent Firestore documents. It counts reports whose GPS coordinates fall inside the retrieved area, even if an older place label is incomplete. If Nominatim is unavailable, name matching (including historical city aliases) still works; out-of-area reports' exact coordinates and descriptions are never returned.
+- The embedded map opens at a manageable size on both desktop and mobile. **Full screen** expands it only on request; the toggle or Escape exits. A refresh button, automatic refetch on connectivity/focus, retryable transient API queries and a client-side radius check keep the nearby feed useful without showing stale off-radius markers.
+- New reports use a stable per-attempt request ID so a retry after an ambiguous network failure cannot create duplicate reports. Gemini timeouts fall back to explicit `UNASSESSED` review status rather than preventing the save. The API deliberately does not auto-retry non-idempotent mutations.
 - Expiration is applied on server reads even if Render's process sleeps. The minute-interval background job additionally sets `status: EXPIRED` for audit records. LOW, MEDIUM and UNASSESSED = 3 hours; HIGH and CRITICAL = 24 hours. The service does not delete evidence automatically.
 - A browser's GPS position can be spoofed; **the 5 km boundary is a display/access feature, not a trustworthy physical-presence or identity guarantee**. Implement stronger privacy protection with authenticated location attestations, backend moderation and consent before handling sensitive reports.
 
@@ -135,14 +156,15 @@ For a fully isolated local test without production credentials, run both the Fir
 cd server && npm test
 cd client && npm run lint
 cd client && npm run build
+cd client && npm test
 ```
 
-The server tests cover canonical departments, GPS validity, Haversine calculations, OSM proximity sorting, unavailable-station fallback, credential source selection, and HTTP startup/auth checks. **Live** Auth0/Firebase/Cloudinary/Gemini/FCM integration tests are not part of this package and must be performed with your credentials and a staging environment before any real deployment.
+The automated tests cover canonical departments, area names/bounds, GPS validity, 1 km/15-minute privacy projections, Gemini structured-output/fallback behavior, Haversine calculations, OSM proximity sorting, unavailable-station fallback, credential source selection, and HTTP startup/auth checks. **Live** Auth0/Firebase/Cloudinary/Gemini/FCM integration tests are not part of this package and must be performed with your credentials and a staging environment before any real deployment.
 
 ## Deployment safety checklist
 
 - Deploy backend only to a trusted server environment; never publish the Admin service account or `server/.env`.
-- **Deploy in this order:** update and check backend on Render, deploy the updated frontend on Vercel, then immediately deploy the new Firestore security rules. Verify that anonymous Firestore `reports` collection reads are denied, while `/nearby-incidents` still returns only locally matched incidents. Until the new rules are live, old public clients can still directly read global reports.
+- **Deploy in this order:** deploy/verify Firestore rules and `items` collection-group indexes first, update and check backend on Render, then deploy the updated frontend on Vercel. Verify that anonymous Firestore `reports` and `safety_alerts` reads are denied, while `/nearby-incidents` returns only local matches. Until the new rules are live, old public clients can still directly read global reports.
 - In Firebase Console, confirm the web API key, auth domain, project ID, app ID, and Firebase/Auth0 authorized domains are configured. Ensure `VITE_API_BASE_URL` points to `https://rescuenet-ai.onrender.com` (without a trailing slash) in Vercel.
 - Configure matching Auth0 audience/domain and Firebase project credentials on both applications.
 - Review exact CORS origins (`FRONTEND_URL`, comma-separated for multiple deployments), security headers, Firebase authorized domains, and HTTPS. Configure `TRUST_PROXY_HOPS` for your actual reverse-proxy topology (0 for local use).

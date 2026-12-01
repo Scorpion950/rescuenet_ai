@@ -1,4 +1,6 @@
 const db = require("../config/firebase");
+const { queueNotificationCleanup, processNotificationCleanupJobs } =
+  require("../services/notifications");
 
 async function updateIncidentStatus(req, res) {
   const { incidentId, status, source = "sos" } = req.body;
@@ -26,9 +28,13 @@ async function updateIncidentStatus(req, res) {
           updatedAt: db.admin.firestore.FieldValue.serverTimestamp(),
         });
       }
+      queueNotificationCleanup(batch, "incident", incidentId);
     }
     await batch.commit();
     res.json({ success: true, status });
+    if (source === "report" && ["RESOLVED", "REJECTED"].includes(status))
+      setImmediate(() => processNotificationCleanupJobs().catch((error) =>
+        console.warn("Resolved incident notification cleanup deferred:", error.message)));
   } catch (error) {
     console.error("Admin incident update failed:", error);
     res.status(500).json({ error: "Could not update incident." });
