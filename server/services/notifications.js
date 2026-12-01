@@ -2,6 +2,7 @@ const db = require("../config/firebase");
 const { geohashQueryBounds, geohashForLocation } = require("geofire-common");
 const calculateDistance = require("../utils/distanceCalculator");
 const { isValidCoordinates } = require("../utils/validation");
+const { isVisibleReport } = require("../utils/incidentLifecycle");
 
 const ALERT_RADIUS_KM = 5;
 const ACTIVE_STATUSES = new Set(["PENDING", "VERIFIED", "VERIFIED & LIVE",
@@ -91,7 +92,7 @@ async function notifyOnEntry(uid, latitude, longitude) {
   const reports = await geoQuery("reports", latitude, longitude);
   let count = 0;
   for (const report of reports) {
-    if (ACTIVE_STATUSES.has(report.status) &&
+    if (ACTIVE_STATUSES.has(report.status) && isVisibleReport(report) &&
         await createUserNotification(uid, report, user, "ENTERED_DANGER_AREA")) count++;
   }
   return count;
@@ -135,7 +136,8 @@ async function processNotificationJobs() {
     if (!claimed) continue;
     try {
       const report = await db.collection("reports").doc(job.id).get();
-      if (report.exists) await notifyNewIncident({ id: report.id, ...report.data() });
+      if (report.exists && isVisibleReport(report.data()))
+        await notifyNewIncident({ id: report.id, ...report.data() });
       await job.ref.update({
         status: "COMPLETED",
         completedAt: db.admin.firestore.FieldValue.serverTimestamp(),

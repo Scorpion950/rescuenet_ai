@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BellRing, ClipboardCheck, ClipboardList, MapPinned, RadioTower, Siren, TriangleAlert } from "lucide-react";
 import { db } from "../../firebase";
 
-const OPEN = (status) => !["RESOLVED", "ARCHIVED", "REJECTED"].includes(status);
+const OPEN = (status) => !["RESOLVED", "ARCHIVED", "REJECTED", "EXPIRED"].includes(status);
 function dateTime(timestamp) {
   return timestamp?.seconds ? new Date(timestamp.seconds * 1000).toLocaleString("en-IN", {
     day: "numeric", month: "short", hour: "numeric", minute: "2-digit",

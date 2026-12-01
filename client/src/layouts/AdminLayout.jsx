@@ -1,7 +1,8 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { ClipboardList, LayoutDashboard, LogOut, MapPinned, ShieldCheck, Siren } from "lucide-react";
+import { ClipboardList, LayoutDashboard, LogOut, MapPinned, Siren } from "lucide-react";
 import { auth } from "../firebase";
+import BrandMark from "../components/BrandMark";
 
 const LINKS = [
   { to: "/admin", label: "Overview", Icon: LayoutDashboard, end: true },
@@ -20,7 +21,7 @@ export default function AdminLayout() {
     <div className="portal-shell">
       <header className="portal-header">
         <div className="portal-header-inner">
-          <div className="portal-heading"><ShieldCheck size={22} />
+          <div className="portal-heading"><BrandMark size={34} />
             <span>RescueNet <strong>Operations</strong></span>
             <span className="portal-badge">ADMIN / DEMO</span>
           </div>

@@ -1,41 +1,20 @@
-import {
-    Link,
-} from "react-router-dom";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Compass, MapPinned } from "lucide-react";
+import BrandMark from "../components/BrandMark";
 
-function NotFound() {
-
-    return (
-
-        <div className="min-h-screen bg-slate-950 text-white flex flex-col justify-center items-center">
-
-            <h1 className="text-8xl font-bold text-red-600 mb-4">
-
-                404
-
-            </h1>
-
-            <p className="text-2xl mb-6">
-
-                Page Not Found
-
-            </p>
-
-            <Link
-
-                to="/"
-
-                className="bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-bold"
-
-            >
-
-                Go Home
-
-            </Link>
-
-        </div>
-
-    );
-
+export default function NotFound() {
+  return <main className="error-page">
+    <div className="error-globe" aria-hidden="true" />
+    <section className="error-content">
+      <div className="error-brand"><BrandMark size={51} /> RescueNet <span>AI</span></div>
+      <p className="section-label"><Compass size={17} /> Lost signal</p>
+      <h1>We've lost this coordinate.</h1>
+      <p className="error-code">404 / ROUTE NOT FOUND</p>
+      <p>The page you requested isn't available. Your reports and alerts haven't been changed.</p>
+      <div className="error-actions">
+        <Link to="/" className="button button-primary"><ArrowLeft size={17} /> Return to overview</Link>
+        <Link to="/livemap" className="button button-outline"><MapPinned size={17} /> Open local map</Link>
+      </div>
+    </section>
+  </main>;
 }
-
-export default NotFound;

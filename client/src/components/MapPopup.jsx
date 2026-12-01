@@ -3,7 +3,8 @@ import { BadgeCheck, Clock3, ExternalLink, MapPin, ThumbsDown, ThumbsUp, HelpCir
 export default function MapPopup({ report, verifyIncident }) {
   const media = Array.isArray(report.mediaUrls) ? report.mediaUrls : [];
   const created = report.createdAt?.toDate?.() ||
-    (report.createdAt?.seconds ? new Date(report.createdAt.seconds * 1000) : null);
+    ((report.createdAt?.seconds || report.createdAt?._seconds) ?
+      new Date((report.createdAt?.seconds || report.createdAt?._seconds) * 1000) : null);
   return (
     <div className="incident-popup">
       <div className="popup-top">

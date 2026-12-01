@@ -8,6 +8,7 @@ import "./rescuenet.css";
 import "./workflows.css";
 import "./portals.css";
 import "leaflet/dist/leaflet.css";
+import "./theme-dark.css";
 import { Toaster } from "react-hot-toast";
 import { CivilianSessionProvider } from "./context/CivilianSessionContext";
 import { consumeDestination } from "./utils/authNavigation";

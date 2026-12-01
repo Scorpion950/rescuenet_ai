@@ -6,8 +6,8 @@ import { db } from "../../firebase";
 import { apiFetch } from "../../services/api";
 import { updateIncidentStatus } from "../../services/statusService";
 
-const FILTERS = ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW", "UNASSESSED", "PENDING", "VERIFIED", "NEEDS_REVIEW", "RESOLVED"];
-const CLOSED = ["RESOLVED", "ARCHIVED", "REJECTED"];
+const FILTERS = ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW", "UNASSESSED", "PENDING", "VERIFIED", "NEEDS_REVIEW", "RESOLVED", "EXPIRED"];
+const CLOSED = ["RESOLVED", "ARCHIVED", "REJECTED", "EXPIRED"];
 const displayTime = (value) => value?.seconds ? new Date(value.seconds * 1000).toLocaleString("en-IN") : "Recently";
 
 export default function AdminReports() {

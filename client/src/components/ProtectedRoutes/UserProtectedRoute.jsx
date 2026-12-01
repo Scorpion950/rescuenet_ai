@@ -2,14 +2,15 @@ import { useEffect, useRef } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
 import { ShieldAlert, LoaderCircle } from "lucide-react";
 import { useCivilianSession } from "../../context/CivilianSessionContext";
-import { rememberDestination } from "../../utils/authNavigation";
+import { rememberDestination, interruptedLoginDestination } from "../../utils/authNavigation";
 
 function UserProtectedRoute({ children }) {
   const { isLoading, isAuthenticated, loginWithRedirect, error: authError } = useAuth0();
   const session = useCivilianSession();
   const redirecting = useRef(false);
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && !authError && !redirecting.current) {
+    if (!isLoading && !isAuthenticated && !authError &&
+        !interruptedLoginDestination() && !redirecting.current) {
       redirecting.current = true;
       const returnTo = rememberDestination(window.location.pathname + window.location.search);
       loginWithRedirect({ appState: { returnTo } }).catch((error) => {
@@ -31,6 +32,19 @@ function UserProtectedRoute({ children }) {
         }}>Try signing in again</button>
       </div>
     );
+  }
+
+  if (!isAuthenticated && !isLoading && interruptedLoginDestination()) {
+    return <div className="session-state" role="status">
+      <ShieldAlert size={32} />
+      <h2>Sign-in wasn't completed</h2>
+      <p>You returned before finishing authentication. Your report or SOS has not been sent.</p>
+      <button className="button button-primary" onClick={() => {
+        const returnTo = rememberDestination(window.location.pathname);
+        loginWithRedirect({ appState: { returnTo } }).catch(console.error);
+      }}>Continue sign-in</button>
+      <a href="/" className="button button-outline">Return home</a>
+    </div>;
   }
 
   if (isLoading || session.loading || !isAuthenticated) {

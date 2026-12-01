@@ -3,6 +3,7 @@ const { analyzeIncident } = require("../services/triage");
 const { findNearbyStations } = require("../services/stationLookup");
 const { departmentsForIncident } = require("../utils/departments");
 const { isValidCoordinates, cleanText } = require("../utils/validation");
+const { lifetimeMs, isVisibleReport } = require("../utils/incidentLifecycle");
 const { geoHash, geoQuery, queueIncidentNotifications, processNotificationJobs } =
   require("../services/notifications");
 
@@ -62,6 +63,7 @@ async function createReport(req, res) {
       verifiedYes: 0, verifiedNo: 0, verifiedUnsure: 0,
       createdBy: req.auth.uid,
       createdAt: timestamp, updatedAt: timestamp,
+      expiresAt: db.admin.firestore.Timestamp.fromMillis(Date.now() + lifetimeMs(triage.severity)),
     };
 
     const batch = db.batch();
@@ -107,13 +109,52 @@ async function getNearbyIncidents(req, res) {
     const reports = await geoQuery(
       "reports", Number(req.body.latitude), Number(req.body.longitude), 5
     );
-    const active = reports.filter((r) => !["RESOLVED", "REJECTED", "ARCHIVED"].includes(r.status));
+    const active = reports.filter((r) => isVisibleReport(r));
     active.sort((a, b) => (b.createdAt?.toMillis?.() || 0) -
       (a.createdAt?.toMillis?.() || 0));
-    res.json({ incidents: active.slice(0, 50) });
+    res.json({ incidents: active.slice(0, 50).map((item) => ({
+      id: item.id, type: item.type, description: item.description,
+      location: item.location, latitude: item.latitude, longitude: item.longitude,
+      severity: item.severity, status: item.status,
+      mediaUrls: item.mediaUrls, verifiedYes: item.verifiedYes,
+      verifiedNo: item.verifiedNo, verifiedUnsure: item.verifiedUnsure,
+      createdAt: item.createdAt, expiresAt: item.expiresAt,
+    })) });
   } catch (error) {
     console.error("Nearby report query failed:", error);
     res.status(500).json({ error: "Nearby incidents are temporarily unavailable." });
+  }
+}
+
+// Search results are intentionally aggregate counts, never report descriptions,
+// user identities, or off-radius coordinates. The endpoint is only called after
+// an explicit search action by the visitor.
+async function searchAreaIncidents(req, res) {
+  const query = cleanText(req.body.query, 80).toLocaleLowerCase("en-IN").trim();
+  if (query.length < 3) return res.status(400).json({ error: "Enter at least 3 characters." });
+  const searchNames = [query];
+  // OpenStreetMap data can still label Chhatrapati Sambhajinagar as Aurangabad.
+  if (query.includes("sambhajinagar")) searchNames.push("aurangabad");
+  else if (query === "aurangabad") searchNames.push("sambhajinagar");
+  try {
+    const cutoff = db.admin.firestore.Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000);
+    const snapshot = await db.collection("reports").where("createdAt", ">=", cutoff)
+      .orderBy("createdAt", "desc").limit(1500).get();
+    const severityCounts = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNASSESSED: 0 };
+    let count = 0;
+    for (const doc of snapshot.docs) {
+      const report = doc.data();
+      if (!isVisibleReport(report)) continue;
+      const place = String(report.location || "").toLocaleLowerCase("en-IN");
+      if (!searchNames.some((name) => place.includes(name))) continue;
+      count++;
+      severityCounts[report.severity] = (severityCounts[report.severity] || 0) + 1;
+    }
+    return res.json({ query, count, severityCounts, scope: "RECENT_ACTIVE_REPORTS",
+      capped: snapshot.size === 1500 });
+  } catch (error) {
+    console.error("Area summary failed:", error.message);
+    return res.status(500).json({ error: "Area summary is temporarily unavailable." });
   }
 }
 
@@ -141,4 +182,4 @@ async function deleteReport(req, res) {
   res.json({ success: true });
 }
 
-module.exports = { createReport, getNearbyIncidents, deleteReport };
+module.exports = { createReport, getNearbyIncidents, searchAreaIncidents, deleteReport };

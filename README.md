@@ -10,7 +10,9 @@ RescueNet is a React + Express + Firebase demonstration of community reporting, 
 | --- | --- |
 | Civilian reporting | Auth0 login bridged to Firebase Auth, GPS on request, Cloudinary photos and videos, validated server-side report creation |
 | AI triage | Server-side Gemini classification when configured; honest `UNASSESSED / NEEDS_REVIEW` fallback otherwise |
-| Live map | Firestore real-time updates, worldwide incidents, severity filters, clustered pins, illustrative radius overlays, media |
+| Civilian live map | Full-viewport Leaflet map, browser GPS permission, server-filtered reports within 5 km only, 20-second refresh, true Haversine circle, severity filters, clustered pins |
+| Area search | User-submitted city/district text lookup returning aggregate active incident totals by severity; never exposes remote report coordinates or descriptions |
+| Admin live map | Authorized Firestore live feed across all regions with responsive full-screen toggle |
 | Community verification | One vote per authenticated Firebase UID in a Firestore transaction; changing a vote correctly changes counters |
 | SOS | Select requested departments, get location, save a uniquely keyed demo request, show up to three nearest facility suggestions per service |
 | Nearest facilities | OpenStreetMap Overpass lookups within 25 km, Haversine ranking, 10-minute cache; labeled local sample fallback only within 50 km |
@@ -18,8 +20,9 @@ RescueNet is a React + Express + Firebase demonstration of community reporting, 
 | Entry warnings | When the opted-in website shares new coordinates, it checks active incidents nearby and creates a notification once per incident |
 | Optional browser push | FCM token registration and web push; **delivery disabled** until the backend operator explicitly enables it |
 | Roles | Individual Firebase Auth admin/responder accounts with server-verified custom claims; shared department passwords retired |
-| Report lifecycle | Archived instead of permanently deleted; deployment and resolution require authorized account actions; no automatic 30-minute resolution |
-| Frontend | Updated responsive civic-style design, accessible forms, route-based code splitting, mobile map and operations screens |
+| Report lifecycle | LOW/MEDIUM/UNASSESSED hide after 3 hours; HIGH/CRITICAL after 24 hours. Expired reports are retained for admin audit, not mislabeled as resolved |
+| Camera | Direct browser camera permission, live preview and still-photo capture; gallery/videos remain available as a separate upload |
+| Frontend | Dark command-center visual language, consistent original atom-beacon logo, original cinematic Earth backdrop/optional 3-second intro, mobile map and redesigned operations/error screens |
 
 ## Local development
 
@@ -37,7 +40,7 @@ Requires a maintained Node.js release (Node 22+ recommended), a Firebase project
 3. **Firebase**:
    - Enable Email/Password sign-in for individual operations accounts.
    - Enable Cloud Firestore; configure Firebase Authentication authorized domains.
-   - Deploy `firestore.rules` and `firestore.indexes.json` with the Firebase CLI: `firebase deploy --only firestore`. Review rules before deploying into an existing Firebase project.
+   - Deploy `firestore.rules` and `firestore.indexes.json` with the Firebase CLI: `firebase deploy --only firestore`. Review rules before deploying into an existing Firebase project. **This is required for location privacy:** the new rules remove unauthenticated global report reads.
    - **For local development:** place your private `serviceAccountKey.json` into `server/`. The backend now detects it automatically for compatibility with older versions. The file is ignored by Git and deliberately absent from this ZIP.
    - Alternatively set `FIREBASE_SERVICE_ACCOUNT_PATH` or `GOOGLE_APPLICATION_CREDENTIALS` to the key file path. For cloud deployment, prefer a server-only `FIREBASE_SERVICE_ACCOUNT` JSON secret or managed workload identity. Never commit the Admin key or expose it in `VITE_*` variables.
    - App credentials in `VITE_FIREBASE_*` are Firebase's public **web configuration**, not the Admin key.
@@ -104,17 +107,26 @@ For a fully isolated local test without production credentials, run both the Fir
 4. When a browser session has location updates running, movement syncs coordinates (usually after ~100 m / 60 seconds) and checks for active reports at the new position. This covers **entering a circle while using the site**.
 5. Optional FCM browser notifications can also be delivered for new reports to already-subscribed clients. Set `VITE_FIREBASE_VAPID_KEY` (Web Push key), use HTTPS in deployment (localhost is allowed for development), and set `ENABLE_PUSH_DELIVERY=true` on the server **only after consent and delivery testing**.
 
+### Public map and report expiry (2026 update)
+
+- Civilian `/livemap` first requests live browser coordinates, then POSTs them to `/nearby-incidents` every 20 seconds. The server returns at most 50 active reports within a **geodesic 5 km radius**. Without location permission, individual incidents are not fetched. Admin `/admin/map` is deliberately an all-region operational view.
+- Firestore **rules must be deployed**, because a frontend radius filter alone cannot keep global report locations private. With the new rules, civilian clients can no longer subscribe to the global reports collection. Backend Admin SDK bypasses these rules only when verifying server requests.
+- A user can explicitly enter a city/district (e.g. *Sambhajinagar*) and press **Go**. `/incident-area-summary` returns only current aggregated counts, capped at 1,500 recent Firestore documents. It does not expose remote incident details. Search matches text present in a report's stored place label, so historical labels without city/district may not count. New reports store locality, city/district and state when OpenStreetMap geocoding provides them.
+- Expiration is applied on server reads even if Render's process sleeps. The minute-interval background job additionally sets `status: EXPIRED` for audit records. LOW, MEDIUM and UNASSESSED = 3 hours; HIGH and CRITICAL = 24 hours. The service does not delete evidence automatically.
+- A browser's GPS position can be spoofed; **the 5 km boundary is a display/access feature, not a trustworthy physical-presence or identity guarantee**. Implement stronger privacy protection with authenticated location attestations, backend moderation and consent before handling sensitive reports.
+
 **Web limitation:** browsers do not provide dependable background GPS geofencing once a page is closed. Entry alerts need a running/active page and user location consent. For reliable closed-app entry detection, a native mobile app or dedicated background location integration is required. FCM push does **not** acquire background GPS.
 
 **SMS:** The old Twilio mass-SMS flow was removed from this version. Mobile phone numbers are not required; browser and in-app alerts replace it in the demo. If SMS is reintroduced, it should be queued, explicitly opted into, rate-limited, and legally reviewed before delivery.
 
 ## Migration from older RescueNet data
 
-- All new reports store a `geohash`. Old reports without one still show on the real-time map, but will not appear in efficient nearby lookups.
+- All new reports store a `geohash`. **Old reports lacking one do not appear on the civilian nearby map**; admins can still see them. Backfill geohashes before expecting older active reports to appear publicly.
 - From a trusted server machine run `node scripts/backfillGeohashes.js` for a **dry run**; run `node scripts/backfillGeohashes.js --apply` only after reviewing your backup and results.
 - Historical statuses (`VERIFIED & LIVE`, `NOT SURE`) are still visible on the map. Newly created reports use the updated statuses.
 - Legacy user profiles were keyed by the raw Auth0 ID; newly bridged Firebase accounts use a hash-prefixed UID. User preferences and locations are **not silently migrated**. Ask users to opt in afresh.
 - Older `incident_distributions` records with lowercase department types may need a separate one-off administrative migration. New records are normalized. Keep backups before modifying production data.
+- Pre-upgrade reports with no explicit `expiresAt` obey the same 3-hour / 24-hour read-time expiry by `createdAt`. The worker gradually marks stale legacy records as `EXPIRED`.
 - Old unsafely distributed service-account keys, Twilio tokens, and OAuth/API secrets found in the original ZIP were **not included** in this rebuild. **Rotate them** in the provider consoles before deploying.
 
 ## Tests
@@ -130,6 +142,8 @@ The server tests cover canonical departments, GPS validity, Haversine calculatio
 ## Deployment safety checklist
 
 - Deploy backend only to a trusted server environment; never publish the Admin service account or `server/.env`.
+- **Deploy in this order:** update and check backend on Render, deploy the updated frontend on Vercel, then immediately deploy the new Firestore security rules. Verify that anonymous Firestore `reports` collection reads are denied, while `/nearby-incidents` still returns only locally matched incidents. Until the new rules are live, old public clients can still directly read global reports.
+- In Firebase Console, confirm the web API key, auth domain, project ID, app ID, and Firebase/Auth0 authorized domains are configured. Ensure `VITE_API_BASE_URL` points to `https://rescuenet-ai.onrender.com` (without a trailing slash) in Vercel.
 - Configure matching Auth0 audience/domain and Firebase project credentials on both applications.
 - Review exact CORS origins (`FRONTEND_URL`, comma-separated for multiple deployments), security headers, Firebase authorized domains, and HTTPS. Configure `TRUST_PROXY_HOPS` for your actual reverse-proxy topology (0 for local use).
 - Deploy Firestore rules and indexes, then provision individual role-based users.

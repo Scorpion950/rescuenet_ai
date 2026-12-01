@@ -7,7 +7,7 @@ self.addEventListener("push", (event) => {
   const body = notification.body || "Open the live map for incident details.";
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: "/logo.png",
+    icon: "/rescuenet-mark.png",
     data: { url: "/livemap" },
     tag: payload.data?.reportId || "rescuenet-incident",
   }));

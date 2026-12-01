@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight, Camera, CheckCircle2, Crosshair, FileImage,
-  Info, LoaderCircle, MapPin, ShieldAlert, Trash2, UploadCloud,
+  Info, LoaderCircle, MapPin, ShieldAlert, Trash2, UploadCloud, X,
 } from "lucide-react";
 import { apiFetch } from "../services/api";
 import { useLocation } from "../context/LocationContext";
@@ -51,7 +51,10 @@ async function uploadMedia(file) {
 export default function Report() {
   const { userLocation, requestLocation } = useLocation();
   const fileRef = useRef(null);
-  const cameraRef = useRef(null);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraBusy, setCameraBusy] = useState(false);
   const [type, setType] = useState("");
   const [description, setDescription] = useState("");
   const [area, setArea] = useState("");
@@ -60,6 +63,61 @@ export default function Report() {
   const [step, setStep] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  function closeCamera() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOpen(false);
+  }
+
+  async function openCamera() {
+    setError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Live camera is unavailable in this browser. Use Add photos or videos instead.");
+      return;
+    }
+    setCameraBusy(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: { facingMode: { ideal: "environment" } },
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+    } catch (issue) {
+      setError(issue.name === "NotAllowedError" ?
+        "Camera permission was denied. Enable camera access in your browser settings or upload a photo." :
+        "Could not start the camera. Check whether another app is using it.");
+    } finally { setCameraBusy(false); }
+  }
+
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraOpen]);
+
+  function takePhoto() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) {
+      setError("Camera is still starting. Please try in a moment.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+      if (!blob) { setError("Unable to capture the image."); return; }
+      addFiles([new File([blob], "rescuenet-camera-" + Date.now() + ".jpg", { type: "image/jpeg" })]);
+      closeCamera();
+    }, "image/jpeg", 0.88);
+  }
 
   async function locate() {
     setError("");
@@ -74,8 +132,13 @@ export default function Report() {
         );
         const data = await response.json();
         const address = data.address || {};
-        setArea(address.suburb || address.neighbourhood || address.city ||
-          address.town || address.village || address.county || "GPS location");
+        const parts = [
+          address.suburb || address.neighbourhood,
+          address.city || address.town || address.village || address.municipality,
+          address.state_district || address.county,
+          address.state,
+        ].filter(Boolean);
+        setArea([...new Set(parts)].join(", ") || "GPS location");
       } catch { /* coordinates remain valid even if reverse geocoding fails */ }
     } catch (issue) {
       setError(issue?.message || "Could not access your location. Check browser permissions.");
@@ -184,16 +247,11 @@ export default function Report() {
               <button className="upload-option" type="button" onClick={() => fileRef.current?.click()}>
                 <UploadCloud size={21} /> Add photos or videos
               </button>
-              <button className="upload-option" type="button" onClick={() => cameraRef.current?.click()}>
-                <Camera size={21} /> Use camera
+              <button className="upload-option" type="button" disabled={cameraBusy} onClick={openCamera}>
+                <Camera size={21} /> {cameraBusy ? "Opening camera…" : "Use camera"}
               </button>
             </div>
             <input ref={fileRef} type="file" multiple accept="image/*,video/*"
-              className="sr-only" onChange={(event) => {
-                addFiles(event.target.files);
-                event.target.value = "";
-              }} />
-            <input ref={cameraRef} type="file" accept="image/*,video/*" capture="environment"
               className="sr-only" onChange={(event) => {
                 addFiles(event.target.files);
                 event.target.value = "";
@@ -242,6 +300,16 @@ export default function Report() {
           </div>
         </aside>
       </div>
+      {cameraOpen && <div className="camera-overlay" role="dialog" aria-modal="true" aria-label="Capture incident photo">
+        <div className="camera-window">
+          <div className="camera-heading"><strong>Capture incident evidence</strong>
+            <button type="button" aria-label="Close camera" onClick={closeCamera}><X size={20} /></button>
+          </div>
+          <video ref={videoRef} playsInline muted autoPlay aria-label="Live camera preview" />
+          <p>Only capture footage when it is safe to do so.</p>
+          <button type="button" className="button button-primary" onClick={takePhoto}><Camera size={18} /> Take photo</button>
+        </div>
+      </div>}
     </main>
   );
 }

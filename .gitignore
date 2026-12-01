@@ -27,3 +27,6 @@ npm-debug.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local handoff notes
+DEPLOYMENT_NOTES_2026.md

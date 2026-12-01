@@ -2,10 +2,11 @@ import { useState } from "react";
 import { NavLink, Link } from "react-router-dom";
 import { useAuth0 } from "@auth0/auth0-react";
 import { signOut } from "firebase/auth";
-import { Activity, ArrowUpRight, LogOut, Menu, X } from "lucide-react";
+import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { auth } from "../firebase";
 import NotificationCenter from "./NotificationCenter";
 import { rememberDestination } from "../utils/authNavigation";
+import BrandMark from "./BrandMark";
 
 const links = [
   { to: "/", label: "Overview", end: true },
@@ -27,7 +28,7 @@ export default function Navbar() {
       {loginError && <div role="alert" className="auth-nav-error">{loginError}</div>}
       <div className="header-inner">
         <Link to="/" className="brand" aria-label="RescueNet AI home" onClick={() => setMobileOpen(false)}>
-          <span className="brand-mark"><Activity size={22} strokeWidth={2.4} /></span>
+          <span className="brand-mark"><BrandMark size={40} /></span>
           <span>RescueNet<span className="brand-ai">AI</span></span>
         </Link>
         <div className="header-links">
@@ -51,7 +52,7 @@ export default function Navbar() {
           ) : (
             <button className="header-account sign-in" onClick={() => {
               setLoginError("");
-              const returnTo = rememberDestination("/report");
+              const returnTo = rememberDestination(window.location.pathname);
               loginWithRedirect({ appState: { returnTo } }).catch((error) => {
                 console.error("Could not start Auth0 login:", error);
                 setLoginError(error.message || "Sign-in could not start. Please try again.");

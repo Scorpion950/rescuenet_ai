@@ -7,6 +7,24 @@ import { API_BASE_URL } from "../utils/constants";
 
 const CivilianSessionContext = createContext(null);
 
+async function requestWithRetry(url, options) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      if (response.status !== 429 && response.status < 500) return response;
+      if (attempt === 2) return response;
+    } catch (error) {
+      if (attempt === 2) throw new Error(error.name === "AbortError" ?
+        "The account service timed out. Please try again." :
+        "The account service is temporarily unreachable. Check your connection.", { cause: error });
+    } finally { window.clearTimeout(timeout); }
+    await new Promise((resolve) => window.setTimeout(resolve, (attempt + 1) * 850));
+  }
+  throw new Error("The account service is unavailable. Please try again.");
+}
+
 export function CivilianSessionProvider({ children }) {
   const { isAuthenticated, isLoading, user, getAccessTokenSilently } = useAuth0();
   const [session, setSession] = useState({ ready: false, loading: true, error: null });
@@ -25,7 +43,8 @@ export function CivilianSessionProvider({ children }) {
         const accessToken = await getAccessTokenSilently({
           authorizationParams: { audience },
         });
-        const response = await fetch(API_BASE_URL + "/auth/firebase-token", {
+        if (cancelled) return;
+        const response = await requestWithRetry(API_BASE_URL + "/auth/firebase-token", {
           method: "POST",
           headers: { Authorization: "Bearer " + accessToken },
         });
@@ -33,9 +52,11 @@ export function CivilianSessionProvider({ children }) {
         if (!response.ok || !result.firebaseToken) {
           throw new Error(result.error || "Could not verify your account.");
         }
+        if (cancelled) return;
         await signInWithCustomToken(auth, result.firebaseToken);
         const firebaseToken = await auth.currentUser.getIdToken();
-        const profileResponse = await fetch(API_BASE_URL + "/profile", {
+        if (cancelled) return;
+        const profileResponse = await requestWithRetry(API_BASE_URL + "/profile", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

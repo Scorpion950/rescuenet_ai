@@ -1,7 +1,8 @@
 import { Outlet, useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { ArrowLeft, LogOut, RadioTower } from "lucide-react";
+import { ArrowLeft, LogOut } from "lucide-react";
 import { auth } from "../firebase";
+import BrandMark from "../components/BrandMark";
 
 export default function ResponderLayout() {
   const navigate = useNavigate();
@@ -13,7 +14,7 @@ export default function ResponderLayout() {
     <div className="portal-shell">
       <header className="portal-header">
         <div className="portal-header-inner">
-          <div className="portal-heading"><RadioTower size={23} /><span>RescueNet <strong>Response</strong></span>
+          <div className="portal-heading"><BrandMark size={34} /><span>RescueNet <strong>Response</strong></span>
             <span className="portal-badge">TEAM / DEMO</span></div>
           <a href="/livemap" className="portal-nav-link"><ArrowLeft size={16} /> Public map</a>
           <button className="portal-logout" onClick={logout}><LogOut size={16} /> Sign out</button>

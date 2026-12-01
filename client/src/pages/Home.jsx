@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import useNearbyAlerts from "../hooks/useNearbyAlerts";
 import { useLocation } from "../context/LocationContext";
+import PlanetIntro from "../components/PlanetIntro";
 
 const steps = [
   { icon: ClipboardList, title: "Report what happened", copy: "Share the location, a short description, and photos or videos." },
@@ -17,6 +18,7 @@ export default function Home() {
   const { userLocation, requestLocation } = useLocation();
   return (
     <main className="home-page">
+      <PlanetIntro />
       <section className="hero-section content-width">
         <div className="hero-copy">
           <div className="operational-note">

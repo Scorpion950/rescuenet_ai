@@ -1,7 +1,7 @@
 import { Outlet, Link } from "react-router-dom";
-import { Activity } from "lucide-react";
 import Navbar from "../components/Navbar";
 import AuthStatusNotice from "../components/AuthStatusNotice";
+import BrandMark from "../components/BrandMark";
 
 export default function UserLayout() {
   return (
@@ -11,7 +11,7 @@ export default function UserLayout() {
       <Outlet />
       <footer className="site-footer">
         <div className="content-width footer-inner">
-          <Link to="/" className="footer-brand"><Activity size={18} /> RescueNet AI</Link>
+          <Link to="/" className="footer-brand"><BrandMark size={28} /> RescueNet AI</Link>
           <span>Community awareness • Demonstration platform</span>
           <div>
             <Link to="/livemap">Live map</Link>

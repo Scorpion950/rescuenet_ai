@@ -17,7 +17,9 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
     match /reports/{reportId} {
-      allow read: if true;
+      // Never expose worldwide report documents to public Firestore listeners.
+      // Civilians receive only server-filtered 5 km results through the API.
+      allow read: if admin() || (signedIn() && resource.data.createdBy == request.auth.uid);
       allow write: if false; // All writes pass through the API
       match /votes/{uid} {
         allow read: if currentUser(uid) || admin();

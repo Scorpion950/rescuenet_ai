@@ -1,0 +1,281 @@
+/* RescueNet / Command Night — an original, unified civilian and ops visual language. */
+:root {
+  color-scheme: dark;
+  --ink: #edf5fa;
+  --night: #06121e;
+  --navy: #0a2232;
+  --muted: #9bb0be;
+  --paper: #07131f;
+  --white: #112534;
+  --line: #294254;
+  --signal: #f15c62;
+  --signal-dark: #d6404c;
+  --teal: #5ad4d7;
+  --amber: #e2af61;
+  --shadow: 0 24px 65px rgba(0, 0, 0, .24);
+}
+html { color-scheme: dark; }
+body, #root, .site-shell, .home-page, .live-map-page, .portal-shell, .form-page, .sos-page {
+  background: #07131f;
+  color: var(--ink);
+}
+::selection { background: #53cdd060; color: white; }
+input, textarea, select, button { font: inherit; }
+a { color: #7de1e3; }
+.section-label { color: #79dee0; text-transform: uppercase; letter-spacing: .13em; font-size: 11px; }
+.site-header, .portal-header { background: #061420ee; border-bottom: 1px solid #25465a; backdrop-filter: blur(20px); box-shadow: none; }
+.site-footer { background: #081a27; border-color: #264356; }
+.footer-inner, .footer-inner a { color: #a7bdca; }
+.footer-brand { color: #edf6fc !important; }
+.brand, .portal-heading { letter-spacing: -.04em; }
+.brand-mark { background: transparent; border: 0; border-radius: 0; }
+.brand-mark img, .portal-brand-mark img { height: 100%; width: 100%; object-fit: contain; }
+.brand-ai { color: #83e2e3; }
+.header-account.sign-in { color: #061925; background: #dcebef; }
+.nav-link:hover, .nav-link.is-active, .portal-nav-link:hover, .portal-nav-link.active { background: #183d4f; color: #f4feff; }
+.button-outline, .button-danger { background: #153044; border-color: #355469; color: #e6f5fa; }
+.button-outline:hover, .button-danger:hover { background: #204356; }
+.button-primary { box-shadow: 0 15px 40px #e43c5030; }
+.home-page { position: relative; overflow: clip; }
+.hero-section {
+  position: relative;
+  max-width: none;
+  width: 100%;
+  padding: clamp(86px, 9vw, 145px) max(24px, calc((100vw - 1200px)/2)) 120px;
+  isolation: isolate;
+  min-height: min(810px, 88vh);
+}
+.hero-section::before {
+  content: '';
+  position: absolute;
+  inset: -45px;
+  z-index: -2;
+  background: url('/rescuenet-earth.webp') center 46% / cover no-repeat;
+  filter: blur(10px) brightness(.56) saturate(.84);
+  transform: scale(1.06);
+}
+.hero-section::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #06131ef5 0%, #071520e5 35%, #07131f82 74%, #07131fbb 100%),
+    linear-gradient(0deg, #07131f 0%, transparent 34%);
+}
+.hero-copy h1 { color: #f4f9fc; text-shadow: 0 8px 45px #0008; }
+.hero-lead { color: #bdd0d9; }
+.hero-trust { color: #aec3cf; border-color: #385567; }
+.operational-note { background: #123c438a; border-color: #336571; color: #a9eeee; }
+.note-indicator { background: #58dfc8; box-shadow: 0 0 0 4px #58dfc81c, 0 0 18px #58dfc8a2; }
+.situation-panel {
+  background: #102a3ace;
+  border: 1px solid #4d7b8b7a;
+  backdrop-filter: blur(22px);
+  box-shadow: 0 35px 85px #0008;
+}
+.situation-heading span:first-child { color: #e3f3fa; }
+.simulation-tag { color: #b6d4de; border-color: #41677b; }
+.map-art {
+  background-color: #1a4453;
+  background-image: linear-gradient(90deg, transparent 48%, #366170 49%, #366170 51%, transparent 52%),
+    linear-gradient(0deg, transparent 48%, #294f60 49%, #294f60 51%, transparent 52%);
+}
+.map-road { background: #678e9d; box-shadow: 0 0 0 3px #224c5c; }
+.map-city { color: #b0d0d5; }
+.situation-bottom p { color: #a0bcc8; }
+.local-alerts-section, .workflow-step, .form-panel, .aside-card, .sos-form,
+.sos-result, .portal-signin-card, .portal-stats > div, .portal-empty,
+.portal-incident-card, .admin-stat-card, .admin-overview-panel, .map-sidebar,
+.notification-popover {
+  background: linear-gradient(145deg, #102536, #0b1d2b) !important;
+  border-color: #2a495b !important;
+  color: #eaf4f9;
+  box-shadow: 0 15px 45px #0002;
+}
+.local-alerts-section { position: relative; margin-top: -26px; z-index: 1; }
+.nearby-empty, .portal-station-list, .portal-signin-card .portal-signin-note,
+.notification-preferences, .form-success, .station-suggestion, .location-field,
+.media-preview { background: #183446 !important; color: #c6dbe4 !important; }
+.nearby-row { color: #e7f4fb; border-color: #294555; }
+.nearby-row:hover { background: #183747; }
+.nearby-row small, .nearby-status, .workflow-step p, .section-intro p:last-child,
+.hero-trust p, .page-heading > p:last-child, .map-page-header p:last-child,
+.panel-title p, .field-group small, .aside-card p, .aside-card li,
+.sos-intro > p:last-child, .service-copy small, .sos-result-heading p,
+.portal-section-heading p:last-child, .portal-stats span, .portal-stats small,
+.portal-incident-location, .portal-card-date, .portal-station-list > p,
+.portal-station-row span small, .admin-stat-card span, .admin-report-description,
+.portal-empty, .admin-activity-row small, .admin-workspace-link small,
+.notification-item span, .notification-footnote, .notification-topline p {
+  color: #a8c0cd !important;
+}
+.workflow-step { transition: transform .2s ease, border-color .2s ease; }
+.workflow-step:hover { transform: translateY(-5px); border-color: #4b98a3 !important; }
+.sos-ribbon { background: #113041; border: 1px solid #36596b; }
+.panel-icon, .service-symbol, .portal-icon, .admin-activity-icon,
+.admin-stat-icon, .portal-type { background: #1a4351 !important; color: #8be4e2 !important; }
+.form-page, .sos-page { padding-bottom: 115px; }
+.field-group label, .portal-signin-form label { color: #dcecf5; }
+.field-input, .portal-signin-form input, .map-select, .map-search,
+.service-option, .upload-option {
+  color: #edf8fd !important;
+  background: #0b1c2b !important;
+  border-color: #345266 !important;
+}
+.field-input::placeholder, .portal-signin-form input::placeholder,
+.map-search input::placeholder { color: #819baa; }
+.location-field { border-color: #385b6d !important; }
+.location-field > span { color: #d2e7f0; }
+.upload-option:hover, .service-option:hover { border-color: #5fcbd1 !important; background: #163748 !important; }
+.service-option.is-selected { border-color: #f16a6a !important; background: #51252e4d !important; }
+.aside-emergency, .demo-warning, .admin-demo-callout, .portal-demo-notice {
+  background: #4b262b !important;
+  color: #ffcbcc !important;
+  border: 1px solid #854e55 !important;
+}
+.aside-emergency p, .demo-warning p, .aside-emergency a { color: #f9c1c5; }
+.form-error, .portal-error, .map-error, .auth-notice, .auth-nav-error {
+  background: #49262d !important;
+  border-color: #884952 !important;
+  color: #ffd6d5 !important;
+}
+.form-success, .sos-result { border-color: #356b64 !important; }
+.form-success strong, .sos-result-heading h2 { color: #8ce5c8; }
+.form-success p, .station-suggestion small, .suggestion-caution { color: #b8d1d5; }
+.sos-result-heading { color: #8ce5c8; border-color: #32525e; }
+.sos-privacy { color: #9fb6c2; }
+.portal-signin-page { background: radial-gradient(ellipse at 55% -15%, #173a4c, #07131f 65%); }
+.portal-signin-card h1, .portal-section-heading h1, .admin-overview-panel h2,
+.portal-empty h2, .admin-workspace-link strong { color: #edf8ff; }
+.portal-signin-card > p:not(.section-label) { color: #b2c9d5; }
+.portal-badge { color: #9de2e5; }
+.portal-stats strong { color: #effaff; }
+.portal-type.sos, .admin-activity-icon.sos { background: #532c35 !important; color: #ff9697 !important; }
+.portal-status, .admin-activity-tag, .status-pill, .admin-severity,
+.admin-review-summary span { background: #1d3b4b; color: #bdd3dd; }
+.portal-count, .portal-live-tag, .admin-filters button { background: #173448; border-color: #325165; color: #d7edf6; }
+.portal-station-row strong, .portal-map-link, .admin-workspace-link { color: #80dee0; }
+.portal-card-subtitle { color: #d4e9f1; }
+.admin-overview-panel > header { color: #85e1e2; }
+.admin-activity-row { border-color: #2c4557; }
+.admin-workspace-link { border-color: #305164; }
+.admin-workspace-link:hover { background: #1c3a4d; }
+.admin-filters button.selected { background: #176d77; color: white; }
+.admin-report-description { border-color: #2b4555; }
+.admin-review-summary strong { color: #dff5fc; }
+.portal-live-tag span { background: #65e2c4; }
+.notification-item, .notification-footnote { background: #122b3b; color: #e8f5fa; border-color: #2b485a; }
+.notification-item:hover, .notification-item.is-unread,
+.preference-row:hover { background: #1c3f4d; }
+.preference-row { color: #d1e8ed; }
+.notification-feedback, .notification-empty { color: #adc5ce; }
+
+/* Full-height, responsive incident command map. Its location radius never relies on CSS. */
+.live-map-page { padding: 25px 0 0; min-height: calc(100dvh - 76px); }
+.map-page-header { max-width: none; width: calc(100% - 48px); margin: 0 auto 20px; }
+.map-page-header h1 { font-size: clamp(28px, 3.4vw, 43px); }
+.map-count { background: #173b45; border-color: #315e68; color: #9ce6de; }
+.map-workspace {
+  width: calc(100% - 32px); margin: 0 auto;
+  grid-template-columns: minmax(252px, 292px) minmax(0, 1fr);
+  height: max(640px, calc(100dvh - 226px)); min-height: 610px;
+  gap: 12px;
+}
+.map-sidebar { min-height: 0; overflow: auto; border-radius: 15px; padding: 20px; }
+.map-surface { border-color: #315268; background: #0c2333; min-height: 0; border-radius: 15px; }
+.map-leaflet { height: 100% !important; min-height: 570px; width: 100%; }
+.map-search { padding: 5px 8px; }
+.map-search input { color: #eaf6fb; padding: 8px 0; }
+.area-search-form button { border: 0; border-radius: 7px; background: #2d6a74; color: white; padding: 8px 11px; font-size: 12px; cursor: pointer; }
+.area-search-form button:disabled { opacity: .5; cursor: progress; }
+.area-summary { margin-top: 14px; padding: 14px; background: #153949; border: 1px solid #366372; border-radius: 12px; }
+.area-summary strong { font-size: 13px; color: #bcefeb; }
+.area-summary p, .area-summary small { color: #bad2dc; font-size: 11px; line-height: 1.55; margin: 8px 0; }
+.area-summary > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.area-summary > div span { padding: 4px 7px; background: #29536a; border-radius: 5px; font-size: 10px; }
+.map-filter-label, .map-sidebar-heading { color: #c6dfe7; border-color: #315063; }
+.map-toggle, .map-report-card { background: transparent; color: #dceef3; border-color: #2d4d5d; }
+.map-toggle svg { color: #72d7dc; }
+.map-report-card:hover { background: #173849; }
+.map-report-card small, .map-report-card em, .map-no-results { color: #b2c9d3; }
+.map-locate-button, .map-key, .map-expand-control { background: #0b2535e8; border: 1px solid #3d6976; color: #e1f8fc; box-shadow: 0 12px 28px #00172466; backdrop-filter: blur(16px); }
+.map-locate-button:hover, .map-expand-control:hover { background: #174459; }
+.map-expand-control { position: absolute; top: 18px; right: 18px; z-index: 950; min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 12px; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 700; }
+.map-caution { bottom: 25px; left: 50%; right: auto; transform: translateX(-50%); width: min(580px, calc(100% - 28px)); border: 1px solid #2e5267; border-radius: 8px; background: #071c2be9; color: #c2d3dd; padding: 7px 12px; }
+.map-expanded { position: fixed; inset: 0; width: 100vw; height: 100dvh; min-height: 0; z-index: 3500; padding: 12px; background: #06121c; grid-template-columns: 290px minmax(0,1fr); }
+.map-expanded .map-surface { height: calc(100dvh - 24px); }
+.map-expanded .map-leaflet { height: 100% !important; min-height: 0; }
+.map-expanded .map-sidebar { height: calc(100dvh - 24px); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #102837 !important; border-color: #315567 !important; }
+.incident-popup, .incident-popup h3 { color: #f1f9fb !important; }
+.popup-description, .popup-details span, .popup-status, .popup-verification strong { color: #bfd1dc; }
+.popup-verification { border-color: #355262; }
+.vote-actions button { background: #1d4557; border-color: #436779; color: #dcebf2; }
+.vote-actions button:hover { background: #2a6170; }
+
+/* Real browser camera permission, preview and explicit shutter. */
+.camera-overlay { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 18px; background: #000c; backdrop-filter: blur(12px); }
+.camera-window { width: min(100%, 650px); background: #0e2838; border: 1px solid #386274; border-radius: 20px; overflow: hidden; box-shadow: 0 25px 90px #0009; padding: 16px; }
+.camera-heading { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 14px; }
+.camera-heading button { border: 0; background: #25485a; color: white; border-radius: 9px; padding: 9px; cursor: pointer; }
+.camera-window video { display: block; width: 100%; max-height: 60dvh; aspect-ratio: 4/3; object-fit: cover; background: #000; border-radius: 12px; }
+.camera-window p { color: #bcd1db; font-size: 12px; }
+.camera-window > .button { width: 100%; margin-top: 7px; }
+
+/* Short original cinematic intro; never sourced from branded Earth footage. */
+.planet-intro { position: fixed; inset: 0; z-index: 9000; overflow: hidden; cursor: pointer; background: #01060b; display: grid; place-items: center; animation: introFade .55s 2.5s both; }
+.planet-intro-earth { position: absolute; inset: 0; background: url('/rescuenet-earth.webp') 70% 46% / cover no-repeat; animation: planetTravel 3s ease-out both; }
+.planet-intro::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 65% 40%, transparent 10%, #020b14ac 75%), linear-gradient(90deg, #010712b0, transparent); pointer-events: none; }
+.planet-intro-copy { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 13px; animation: introWord 1.3s ease-out both; text-align: center; }
+.planet-intro-copy strong { font: 800 clamp(40px, 6vw, 75px)/1 'DM Sans', sans-serif; letter-spacing: -.065em; color: white; text-shadow: 0 10px 35px #000b; }
+.planet-intro-copy strong span { color: #7de2e3; }
+.planet-intro-copy p { letter-spacing: .16em; text-transform: uppercase; font-size: 11px; color: #c9e5eb; }
+.planet-intro > small { position: absolute; bottom: 28px; right: 30px; z-index: 2; color: #bdced6; font-size: 11px; }
+@keyframes planetTravel { 0% { transform: scale(1.45) translate(0, 4%); filter: brightness(.65); } 100% { transform: scale(1); filter: brightness(.95); } }
+@keyframes introWord { 0% { opacity: 0; transform: translateY(35px); } 44% { opacity: 0; } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes introFade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Purpose-built error screen with consistent brand. */
+.error-page { position: relative; min-height: min(900px, calc(100dvh - 76px)); background: #040d16; display: flex; align-items: center; overflow: hidden; isolation: isolate; padding: 70px max(26px, calc((100vw - 1150px)/2)); }
+.error-globe { position: absolute; inset: 0; z-index: -2; background: url('/rescuenet-earth.webp') 78% center / cover no-repeat; opacity: .74; }
+.error-page::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #040d16 6%, #040d16e9 43%, #040d165c 100%); }
+.error-content { max-width: 630px; }
+.error-brand { display: flex; align-items: center; gap: 9px; font: 800 21px 'DM Sans', sans-serif; margin-bottom: 70px; }
+.error-brand span { color: #86e6e5; }
+.error-content .section-label { display: flex; align-items: center; gap: 7px; }
+.error-content h1 { font: 800 clamp(49px, 6vw, 78px)/1.06 'DM Sans', sans-serif; letter-spacing: -.07em; margin: 12px 0; }
+.error-code { color: #e8b579 !important; font-size: 12px; letter-spacing: .15em; font-weight: 800; }
+.error-content > p:not(.section-label):not(.error-code) { color: #b6cfda; max-width: 490px; line-height: 1.7; margin: 24px 0 32px; }
+.error-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+@media (max-width: 850px) {
+  .hero-section { grid-template-columns: 1fr; min-height: 0; padding: 75px 24px 100px; }
+  .map-workspace { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .map-sidebar { order: 2; min-height: 0; }
+  .map-surface { order: 1; height: max(580px, calc(100dvh - 225px)); }
+  .map-leaflet { height: 100% !important; min-height: 0; }
+  .map-expanded { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto; height: 100dvh; }
+  .map-expanded .map-surface { height: auto; min-height: 0; }
+  .map-expanded .map-sidebar { height: auto; max-height: 28dvh; overflow: auto; }
+  .map-expanded .map-report-list, .map-expanded .map-sidebar-heading, .map-expanded .map-toggle { display: none; }
+}
+@media (max-width: 570px) {
+  .hero-section { padding: 58px 18px 85px; }
+  .hero-copy h1 { font-size: clamp(42px, 11vw, 59px); }
+  .map-page-header { width: calc(100% - 32px); }
+  .map-workspace { width: calc(100% - 18px); }
+  .map-surface { height: max(470px, calc(100dvh - 260px)); }
+  .map-key { display: none; }
+  .map-controls { bottom: 44px; }
+  .map-caution { bottom: 21px; font-size: 9px; padding: 5px 8px; }
+  .map-expanded { width: 100vw; }
+  .map-expanded .map-surface { height: auto; }
+  .map-expanded .map-sidebar { max-height: 34dvh; }
+  .portal-nav { justify-content: flex-start; }
+  .error-brand { margin-bottom: 48px; }
+  .error-actions .button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planet-intro { display: none; }
+  .workflow-step:hover { transform: none; }
+}
