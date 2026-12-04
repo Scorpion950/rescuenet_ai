@@ -74,11 +74,9 @@
 .safety-cancel-confirm p { font-size:13px; line-height:1.6; color:#ffe0dc; margin:0 0 14px; }
 .safety-cancel-confirm > div { display:flex; gap:10px; flex-wrap:wrap; }
 .safety-cancel-confirm .button { width:auto; min-height:46px; }
-.safety-home-ribbon { display:grid; grid-template-columns:100px 1fr auto; gap:29px; align-items:center; margin:28px auto 0; padding:30px 35px; border:1px solid #42616d; background:#0e2a37; border-radius:6px; }
-.safety-home-number { font-size:54px; line-height:1; letter-spacing:-.08em; color:#f27a78; font-weight:700; }
-.safety-home-number span { font-size:16px; letter-spacing:0; color:#93b4bd; }
+.safety-home-ribbon { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:24px; align-items:center; margin:24px auto 0; padding:28px 0 0; border-top:1px solid var(--line); }
 .safety-home-ribbon h2 { font-size:25px; line-height:1.25; letter-spacing:-.035em; color:#f4f9fa; margin:5px 0 7px; }
-.safety-home-ribbon p:not(.section-label) { max-width:680px; color:#acc1ce; font-size:13px; line-height:1.6; margin:0; }
+.safety-home-ribbon p:not(.section-label) { max-width:680px; color:#acc1ce; font-size:14px; line-height:1.6; margin:0; }
 .safety-home-ribbon .button { white-space:nowrap; }
 .safety-admin-restricted { display:flex; align-items:flex-start; gap:13px; padding:16px; background:#3d2831; border:1px solid #7a5360; margin:20px 0; color:#f9d3d2; border-radius:4px; }
 .safety-admin-restricted > svg { flex:none; }
@@ -102,7 +100,6 @@
   .safety-workspace,.safety-admin-grid { grid-template-columns:1fr; }
   .safety-heading { align-items:start; }
   .safety-home-ribbon { grid-template-columns:1fr; gap:12px; }
-  .safety-home-number { font-size:38px; }
   .safety-home-ribbon .button { justify-self:start; }
 }
 @media (max-width:640px) {
@@ -116,6 +113,7 @@
   .safety-map { height:250px; }
   .safety-admin-summary { grid-template-columns:1fr; }
   .safety-admin-grid { grid-template-columns:minmax(0,1fr); }
-  .safety-home-ribbon { padding:24px 20px; }
+  .safety-home-ribbon { padding-top:24px; }
+  .safety-home-ribbon .button { width:100%; }
 }
 @media (prefers-reduced-motion:reduce) { .safety-pulse { animation:none; } }

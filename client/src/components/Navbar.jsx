@@ -63,11 +63,11 @@ export default function Navbar() {
                 setLoginError(error.message || "Sign-in could not start. Please try again.");
               });
             }}>
-              Sign in <ArrowUpRight size={16} />
+              Sign in
             </button>
           ))}
           <button className="mobile-menu-button" aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>
+            aria-expanded={mobileOpen} aria-controls="mobile-navigation" onClick={() => setMobileOpen(!mobileOpen)}>
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
@@ -78,7 +78,7 @@ export default function Navbar() {
         </Link>
       )}
       {mobileOpen && (
-        <nav className="mobile-nav" aria-label="Mobile navigation">
+        <nav id="mobile-navigation" className="mobile-nav" aria-label="Mobile navigation">
           {links.map((link) => (
             <NavLink key={link.to} end={link.end} to={link.to}
               onClick={() => setMobileOpen(false)}

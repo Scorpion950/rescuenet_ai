@@ -29,6 +29,7 @@ a { color: #7de1e3; }
 .footer-brand { color: #edf6fc !important; }
 .brand, .portal-heading { letter-spacing: -.04em; }
 .brand-mark { background: transparent; border: 0; border-radius: 0; }
+.rescuenet-brand-mark { display: block; object-fit: contain; flex-shrink: 0; }
 .brand-mark img, .portal-brand-mark img { height: 100%; width: 100%; object-fit: contain; }
 .brand-ai { color: #83e2e3; }
 .header-account.sign-in { color: #061925; background: #dcebef; }
@@ -37,14 +38,14 @@ a { color: #7de1e3; }
 .button-outline:hover, .button-danger:hover { background: #204356; }
 .button-primary { box-shadow: none; }
 .button:hover:not(:disabled) { transform: none; }
-.home-page { position: relative; overflow: clip; }
+.home-page { position: relative; }
+.home-page .button { border-radius: 8px; }
+.home-page .button-primary { color: #06121e; }
+.home-page .button-primary:hover { background: #ff7479; }
 .hero-section {
   position: relative;
-  max-width: none;
-  width: 100%;
-  padding: clamp(86px, 9vw, 145px) max(24px, calc((100vw - 1200px)/2)) 120px;
   isolation: isolate;
-  min-height: min(810px, 88vh);
+  overflow: hidden;
 }
 .hero-section::before {
   content: '';
@@ -63,21 +64,19 @@ a { color: #7de1e3; }
   background: linear-gradient(90deg, #06131ef5 0%, #071520e5 35%, #07131f82 74%, #07131fbb 100%),
     linear-gradient(0deg, #07131f 0%, transparent 34%);
 }
-.hero-copy h1 { color: #f4f9fc; text-shadow: 0 8px 45px #0008; }
+.hero-copy h1 { color: #f4f9fc; }
 .hero-lead { color: #bdd0d9; }
 .hero-trust { color: #aec3cf; border-color: #385567; }
-.operational-note { background: #123c438a; border-color: #336571; color: #a9eeee; }
-.note-indicator { background: #58dfc8; box-shadow: 0 0 0 4px #58dfc81c, 0 0 18px #58dfc8a2; }
 .situation-panel {
   background: #0c2230ed;
   border: 1px solid #426374;
   border-radius: 9px;
   backdrop-filter: blur(8px);
-  box-shadow: 0 16px 34px #0005;
+  box-shadow: none;
   transform: none;
 }
 .situation-heading span:first-child { color: #e3f3fa; }
-.simulation-tag { color: #b6d4de; border-color: #41677b; }
+.simulation-tag { color: #b6d4de; }
 .map-art {
   background-color: #142e3b;
   background-image: linear-gradient(90deg, transparent 48%, #244453 49%, #244453 51%, transparent 52%),
@@ -86,7 +85,7 @@ a { color: #7de1e3; }
 .map-road { background: #678e9d; box-shadow: 0 0 0 3px #224c5c; }
 .map-city { color: #b0d0d5; }
 .situation-bottom p { color: #a0bcc8; }
-.local-alerts-section, .form-panel, .aside-card, .sos-form,
+.form-panel, .aside-card, .sos-form,
 .sos-result, .portal-signin-card, .portal-stats > div, .portal-empty,
 .portal-incident-card, .admin-stat-card, .admin-overview-panel, .map-sidebar,
 .notification-popover {
@@ -95,13 +94,12 @@ a { color: #7de1e3; }
   color: #eaf4f9;
   box-shadow: none;
 }
-.local-alerts-section { position: relative; margin-top: -26px; z-index: 1; }
-.nearby-empty, .portal-station-list, .portal-signin-card .portal-signin-note,
+.portal-station-list, .portal-signin-card .portal-signin-note,
 .notification-preferences, .form-success, .station-suggestion, .location-field,
 .media-preview { background: #183446 !important; color: #c6dbe4 !important; }
 .nearby-row { color: #e7f4fb; border-color: #294555; }
 .nearby-row:hover { background: #183747; }
-.nearby-row small, .nearby-status, .workflow-step p, .section-intro p:last-child,
+.nearby-row small, .nearby-status, .section-intro p:last-child,
 .hero-trust p, .page-heading > p:last-child, .map-page-header p:last-child,
 .panel-title p, .field-group small, .aside-card p, .aside-card li,
 .sos-intro > p:last-child, .service-copy small, .sos-result-heading p,
@@ -118,9 +116,9 @@ a { color: #7de1e3; }
 .workflow-line { display: grid; grid-template-columns: 33px minmax(0, 1fr) 24px; gap: 16px; align-items: start; padding: 24px 4px 24px 0; border-bottom: 1px solid #2b4656; }
 .workflow-line .workflow-number { margin: 5px 0 0; color: #77aaaf; letter-spacing: .06em; }
 .workflow-line h3 { margin: 0 0 7px; font-size: 18px; font-weight: 700; letter-spacing: -.025em; }
-.workflow-line p { margin: 0; color: #a9becb; font-size: 14px; line-height: 1.6; }
+.workflow-line p { margin: 0; color: #a9becb; font-size: 16px; line-height: 1.6; }
 .workflow-line > svg { margin-top: 2px; color: #7cd4d3; }
-.sos-ribbon { background: #113041; border: 1px solid #36596b; }
+.sos-ribbon { background: #102432; border: 1px solid #36596b; border-radius: 8px; }
 .panel-icon, .service-symbol, .portal-icon, .admin-activity-icon,
 .admin-stat-icon, .portal-type { background: #1a4351 !important; color: #8be4e2 !important; }
 .form-page, .sos-page { padding-bottom: 115px; }
@@ -261,7 +259,6 @@ a { color: #7de1e3; }
 .error-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
 @media (max-width: 850px) {
-  .hero-section { grid-template-columns: 1fr; min-height: 0; padding: 75px 24px 100px; }
   .workflow-section { grid-template-columns: 1fr; gap: 30px; }
   .map-workspace { grid-template-columns: 1fr; height: auto; min-height: 0; }
   .map-sidebar { order: 2; min-height: 0; }
@@ -273,8 +270,6 @@ a { color: #7de1e3; }
   .map-expanded .map-report-list, .map-expanded .map-sidebar-heading, .map-expanded .map-toggle { display: none; }
 }
 @media (max-width: 570px) {
-  .hero-section { padding: 58px 18px 85px; }
-  .hero-copy h1 { font-size: clamp(42px, 11vw, 59px); }
   .map-page-header { width: calc(100% - 32px); }
   .map-workspace { width: calc(100% - 18px); }
   .map-surface { height: clamp(370px, 55dvh, 470px); }
@@ -293,5 +288,4 @@ a { color: #7de1e3; }
 }
 @media (prefers-reduced-motion: reduce) {
   .planet-intro { display: none; }
-  .workflow-step:hover { transform: none; }
 }
